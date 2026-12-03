@@ -84,7 +84,8 @@ Each step makes more of the UI work, and you can watch it happen on the screen.
    `{"error": "..."}` and **the UI shows that text to the operator**, so write
    it for a teller.
 8. **PINs never leave the backend**: store them hashed, and don't put them in
-   `/api/settings`. The same goes for the developer password.
+   `/api/settings`. The same goes for the developer password and the
+   engineering code.
 9. **`/api/status` is polled every second.** Keep it cheap, and never block on
    hardware inside it.
 10. **The UI uses `now`** for timers and the clock, so send the Master

@@ -225,7 +225,7 @@
     cursor: pointer;
   }
   .lane-key-big.is-pressed { background: var(--color-alt); }
-  .lane-key-title { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+  .lane-key-title { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; max-width: 100%; }
   .lane-key-label {
     font-size: 10px;
     font-weight: 700;
@@ -233,7 +233,23 @@
     text-transform: uppercase;
     color: var(--color-dim);
   }
-  .lane-key-number { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  /* A custom lane name, in place of the "LANE" label: up to two lines,
+     then cut off. */
+  .lane-key-name {
+    max-width: 100%;
+    padding: 0 0.4rem;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    color: var(--color-ink);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
+    .lane-key-number { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
   .lane-key-fault { background: var(--color-alt); color: var(--color-mute); }
 
   /* The call light: a round indicator in the lane's colour with a line

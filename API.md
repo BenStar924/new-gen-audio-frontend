@@ -88,7 +88,7 @@ the handler.
   "devices": [
     { "id": "console-1", "kind": "console", "position": 0, "role": "master",
       "health": "ok", "codes": [] },
-    { "id": "lane-1", "kind": "lane", "position": 1, "number": 1, "color": "red",
+    { "id": "lane-1", "kind": "lane", "position": 1, "number": 1, "name": "", "color": "red",
       "health": "ok", "codes": [],
       "call": { "state": "idle", "since": null } }
   ],
@@ -114,6 +114,7 @@ the handler.
 | `devices[].health` | `ok`, `warning`, or `error`. A lane in `error` is greyed out and can't be tapped; a lane in `warning` still works |
 | `devices[].codes` | Active codes: `[{ "code": "A2B-DOWNSTREAM", "severity": "error", "text": "No signal from the next device" }]` |
 | `devices[].number` | Lanes only: the display number, **1–16**. Numbers are unique but needn't be contiguous (a site can have lanes 3, 4 and 5 only) |
+| `devices[].name` | Lanes only: the site's own name for the lane, up to 24 characters, or `""` for none. The UI shows **"Lane N"** (N = `number`) when it is empty, and always shows the number alongside a custom name |
 | `devices[].color` | Lanes only: one of the 16 lane-color ids (below) |
 | `devices[].call` | Lanes only: `{state, since}`. `since` is the Unix time the state began, or `null` |
 | `call` | This console's active call, or `null` (details below) |
@@ -210,7 +211,7 @@ the `settings` capability (`manage_users` for the user endpoints).
 
 ```json
 {
-  "lanes":    [ { "id": "lane-1", "number": 1, "color": "red" } ],
+  "lanes":    [ { "id": "lane-1", "number": 1, "name": "", "color": "red" } ],
   "consoles": [ { "id": "console-1", "position": 0, "role": "master",
                   "outputs": [ { "id": "speaker", "name": "Built-in speaker" } ],
                   "default_output": "speaker", "default_volume": 60 } ],
@@ -224,7 +225,7 @@ the `settings` capability (`manage_users` for the user endpoints).
 
 | Endpoint | Body | Notes |
 | --- | --- | --- |
-| `POST /api/settings/lane` | `{"lane", "number"?, "color"?}` | `number` must be 1–16 and not used by another lane, and `color` must be a lane-color id; otherwise `400`. `409` when `service_panel` is on |
+| `POST /api/settings/lane` | `{"lane", "number"?, "color"?, "name"?}` | `number` must be 1–16 and not used by another lane, and `color` must be a lane-color id; otherwise `400`. `name` is any text up to 24 characters after trimming, with no control characters, otherwise `400`; `""` goes back to the default "Lane N". `409` for `number` or `color` when `service_panel` is on; names are always the site's own |
 | `POST /api/settings/console` | `{"console", "default_output"?, "default_volume"?}` | Per-console defaults, set centrally. `default_output` must be one of that console's `outputs`. Noise cancellation and other audio tuning are on the Engineering screen, not here |
 | `POST /api/settings/site` | `{"login_required"?, "autolock_minutes"?}` | Auto-lock takes 15–480 minutes. Turning login off signs the console in as Hamilton Audio |
 | `POST /api/users` | `{"name", "pin", "role"}` | Creates a user. The name must be unique (case-insensitive), the PIN exactly 4 digits, and the role one of `user`, `technician`, `admin`, `owner`. `409` if the name already exists |

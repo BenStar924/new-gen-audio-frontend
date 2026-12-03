@@ -35,6 +35,7 @@ from urllib.parse import urlsplit
 
 API_VERSION = 2
 MAX_DEVICES = 16
+MAX_LANE_NAME = 24
 BUILTIN_USER = "Hamilton Audio"
 
 LANE_COLORS = ["red", "orange", "amber", "yellow", "lime", "green", "teal", "cyan",
@@ -279,6 +280,9 @@ def check_status(b, r):
             if not is_int(n) or not 1 <= n <= 16 or n in numbers:
                 p.append("number %r (unique, 1-16)" % n)
             numbers.add(n)
+            if not (is_str(d.get("name")) and len(d["name"]) <= MAX_LANE_NAME):
+                p.append("name %r (a string, empty for the default, at most %d characters)"
+                         % (d.get("name"), MAX_LANE_NAME))
             if d.get("color") not in LANE_COLORS:
                 p.append("color %r" % d.get("color"))
             call = d.get("call")
@@ -387,8 +391,8 @@ def check_reads(b, r, s):
         ok = status == 200 and isinstance(cfg, dict)
         r.check("GET /api/settings answers 200 for this session", ok, "status %s" % status)
         if ok:
-            want = sorted((l["id"], l["number"], l["color"]) for l in lanes_of(s))
-            got = sorted((l.get("id"), l.get("number"), l.get("color"))
+            want = sorted((l["id"], l["number"], l.get("name"), l["color"]) for l in lanes_of(s))
+            got = sorted((l.get("id"), l.get("number"), l.get("name"), l.get("color"))
                          for l in cfg.get("lanes") or [] if isinstance(l, dict))
             r.check("settings.lanes match the lanes in status", want == got, "status %r, settings %r" % (want, got))
             cons = cfg.get("consoles")
@@ -603,9 +607,29 @@ def check_settings(b, r):
         return
     lane = lanes[0]
 
+    # Lane names: always the site's own, Service Panel or not.
+    for body, what in (({"lane": lane["id"], "name": 7}, "a name that isn't text"),
+                       ({"lane": lane["id"], "name": "x" * (MAX_LANE_NAME + 1)},
+                        "a %d-character name" % (MAX_LANE_NAME + 1)),
+                       ({"lane": lane["id"], "name": "Bad\nName"}, "a control character in the name")):
+        st, res = b.post("/api/settings/lane", body)
+        expect(r, "lane setting with %s -> 400" % what, st, res, 400)
+    old_name = lane.get("name", "")
+    try:
+        st, res = b.post("/api/settings/lane", {"lane": lane["id"], "name": "  Drive-up Pharmacy  "})
+        expect(r, "name a lane -> 200", st, res, 200)
+        r.check("the name shows in status, trimmed",
+                (find_dev(b.status(), lane["id"]) or {}).get("name") == "Drive-up Pharmacy", "")
+        st, res = b.post("/api/settings/lane", {"lane": lane["id"], "name": ""})
+        expect(r, "clear a lane name -> 200", st, res, 200)
+        r.check("a cleared name is empty (the UI shows \"Lane N\")",
+                (find_dev(b.status(), lane["id"]) or {}).get("name") == "", "")
+    finally:
+        b.post("/api/settings/lane", {"lane": lane["id"], "name": old_name})
+
     if s.get("service_panel"):
         st, res = b.post("/api/settings/lane", {"lane": lane["id"], "color": lane["color"]})
-        expect(r, "lane settings with a Service Panel -> 409", st, res, 409)
+        expect(r, "lane number/colour with a Service Panel -> 409", st, res, 409)
     else:
         for body, what in (({"lane": lane["id"], "number": 0}, "number 0"),
                            ({"lane": lane["id"], "number": 17}, "number 17"),

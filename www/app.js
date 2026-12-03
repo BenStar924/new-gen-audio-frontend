@@ -341,7 +341,8 @@ document.addEventListener("alpine:init", function () {
       themeKeys: [],
       longPressTimer: null,
 
-      kb: { open: false, mode: "number", label: "", value: "", secret: false, commit: null, max: 32 },
+      kb: { open: false, mode: "number", label: "", value: "", secret: false, commit: null, max: 32,
+            caps: false, capsLock: false },
 
       /* ================= derived ================= */
 
@@ -655,8 +656,17 @@ document.addEventListener("alpine:init", function () {
         }[this.laneState(lane)] || "led-off";
       },
 
+      /* A lane's display name: whatever the site called it in Settings, or
+         "Lane N" (its number) by default. The number is always shown with it
+         on the lane key, so a renamed lane is still identifiable. */
+      laneName: function (lane) {
+        if (!lane) return "";
+        var custom = typeof lane.name === "string" ? lane.name.trim() : "";
+        return custom || "Lane " + lane.number;
+      },
+
       ledLabel: function (lane) {
-        var name = "Lane " + lane.number;
+        var name = this.laneName(lane);
         if (lane.health === "error") return name + ", out of service";
         return name + ", " + ({
           idle: "no call. Tap to call",
@@ -672,8 +682,8 @@ document.addEventListener("alpine:init", function () {
       tapLane: function (lane) {
         var self = this;
         var st = this.laneState(lane);
-        if (lane.health === "error") return this.say("Lane " + lane.number + " is out of service");
-        if (st === "busy") return this.say("Lane " + lane.number + " is in a call on another console");
+        if (lane.health === "error") return this.say(this.laneName(lane) + " is out of service");
+        if (st === "busy") return this.say(this.laneName(lane) + " is in a call on another console");
         if (st === "active" || this.pendingLane) return;
         this.pendingLane = lane.id;
         this.pendingAt = Date.now();
@@ -858,7 +868,7 @@ document.addEventListener("alpine:init", function () {
 
       deviceName: function (d) {
         if (!d) return "";
-        if (d.kind === "lane") return "Lane " + d.number;
+        if (d.kind === "lane") return this.laneName(d);
         var n = d.id.replace(/^\D+/, "");
         return "Console " + n + (d.role === "master" ? " (Master)" : "") +
                (d.id === this.consoleInfo.id ? " · this one" : "");
@@ -874,12 +884,12 @@ document.addEventListener("alpine:init", function () {
       restartLaneAudio: function (lane) {
         var self = this;
         this.confirm({
-          title: "Restart audio on Lane " + lane.number + "?",
+          title: "Restart audio on " + this.laneName(lane) + "?",
           body: "Restarts that lane's audio hardware over the A2B chain. Any call on it is dropped.",
           okLabel: "Restart lane audio", danger: true,
           action: function () {
             self.post("/api/lane/restart-audio", { lane: lane.id })
-              .then(function () { self.say("Restarting audio on Lane " + lane.number); self.poll(); })
+              .then(function () { self.say("Restarting audio on " + self.laneName(lane)); self.poll(); })
               .catch(function () {});
           }
         });
@@ -1110,13 +1120,25 @@ document.addEventListener("alpine:init", function () {
         });
       },
 
+      /* Any name up to 24 characters; blank goes back to "Lane N". */
+      editLaneName: function (lane) {
+        var self = this;
+        this.promptKeyboard({
+          mode: "text", label: "Name for lane " + lane.number + " (leave blank for \"Lane " + lane.number + "\")",
+          value: lane.name || "", max: 24,
+          commit: function (value) {
+            self.saveSetting("/api/settings/lane", { lane: lane.id, name: value.trim() });
+          }
+        });
+      },
+
       pickLaneColor: function (lane) {
         var self = this;
         this.picker = {
-          open: true, kind: "color", title: "Colour for Lane " + lane.number, value: lane.color,
+          open: true, kind: "color", title: "Colour for " + this.laneName(lane), value: lane.color,
           options: LANE_COLOR_ORDER.map(function (id) {
             var users = (self.settings.lanes || []).filter(function (l) { return l.color === id && l.id !== lane.id; })
-              .map(function (l) { return "Lane " + l.number; });
+              .map(function (l) { return self.laneName(l); });
             return { id: id, label: id, hint: users.join(", ") };
           }),
           commit: function (id) { self.saveSetting("/api/settings/lane", { lane: lane.id, color: id }); }
@@ -1265,15 +1287,39 @@ document.addEventListener("alpine:init", function () {
       /* ================= on-screen keyboard ================= */
 
       promptKeyboard: function (options) {
+        var value = options.value || "";
         this.kb = {
           open: true, mode: options.mode || "number", label: options.label || "",
-          value: options.value || "", secret: !!options.secret,
-          commit: options.commit || null, max: options.max || 32
+          value: value, secret: !!options.secret,
+          commit: options.commit || null, max: options.max || 32,
+          /* Text starts each word with a capital, like a phone keyboard;
+             secrets don't, so a password is typed exactly as it is. */
+          caps: !options.secret && (value === "" || value.slice(-1) === " "), capsLock: false
         };
       },
 
       kbKey: function (key) {
-        if (this.kb.value.length < this.kb.max) this.kb.value += key;
+        if (this.kb.value.length >= this.kb.max) return;
+        var isLetter = /^[A-Z]$/.test(key);
+        if (this.kb.mode === "text" && isLetter && !this.kb.caps) key = key.toLowerCase();
+        this.kb.value += key;
+        if (this.kb.mode !== "text" || this.kb.capsLock) return;
+        if (isLetter) this.kb.caps = false;
+        if (key === " " && !this.kb.secret) this.kb.caps = true;
+      },
+
+      /* Shift: one tap capitalises the next letter, a second tap locks caps,
+         a third turns it off. */
+      kbShift: function () {
+        if (this.kb.capsLock) { this.kb.capsLock = false; this.kb.caps = false; }
+        else if (this.kb.caps) { this.kb.capsLock = true; }
+        else { this.kb.caps = true; }
+      },
+
+      kbKeyLabel: function (key) {
+        if (key === " ") return "SPACE";
+        if (this.kb.mode === "text" && /^[A-Z]$/.test(key) && !this.kb.caps) return key.toLowerCase();
+        return key;
       },
 
       kbBackspace: function () { this.kb.value = this.kb.value.slice(0, -1); },

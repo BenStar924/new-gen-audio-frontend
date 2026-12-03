@@ -170,7 +170,7 @@ call always takes the whole screen, and a locked console always shows Locked.
 | Help | Troubleshooting → Help | Manuals as page images (WPE has no PDF viewer) |
 | Developer | Long-press the logo (2 s) on Locked or Troubleshooting, then password | Terminal *or* App log, one per visit |
 | Engineering | Troubleshooting → Engineering, **Master only**, then the engineering code (whoever is logged in) | Fine audio tuning tellers and admins shouldn't change: noise cancellation and suppression, echo cancellation, automatic gain, mic gain, volume limit, ring volume, beam mode. Per console or for the whole site, plus read-only device details. The parameter list comes from the backend, so the audio team can change it without a UI release. Locks after 10 min idle or on exit |
-| Settings | Masthead gear: **Master only**, technician and up | Lanes (number, colour), Consoles (defaults), Users (admin/owner), Site (login, auto-lock), Backup. Audio tuning is on Engineering, not here |
+| Settings | Masthead gear: **Master only**, technician and up | Lanes (name, number, colour; an unnamed lane shows "Lane N"), Consoles (defaults), Users (admin/owner), Site (login, auto-lock), Backup. Audio tuning is on Engineering, not here |
 | Screensaver | 5 min idle, not during a call or a ring | Any touch wakes it (and is swallowed); a ring clears it |
 
 **Role gating goes through one check**, `can(capability)`, against the
@@ -248,7 +248,9 @@ pulse, which animates only `transform` and `opacity` (compositor-only, no
 repaint). Measure it on the device (see *Before shipping*).
 
 **No physical keyboard** exists on a deployed console, so every entry goes
-through the on-screen keyboard modal (`promptKeyboard`).
+through the on-screen keyboard modal (`promptKeyboard`). Text entry starts
+each word with a capital, like a phone keyboard; Shift capitalises the next
+letter and a second tap locks caps. Passwords are typed exactly as entered.
 
 **Errors in the UI are captured** (`window.onerror`, unhandled rejections,
 `console.error`/`warn`) and batched to `POST /api/app-log`. The Developer

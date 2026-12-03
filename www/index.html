@@ -172,8 +172,11 @@
         <button type="button" class="lane-key-big" :class="lane.health === 'error' ? 'lane-key-fault' : ''"
                 :style="laneVars(lane)" :data-lane="lane.number" :aria-label="ledLabel(lane)"
                 x-on:pointerup.prevent.throttle.250ms="tapLane(lane)">
+          <!-- Default: "LANE" over the number reads "Lane N". A custom name
+               replaces the word; the number always stays. -->
           <span class="lane-key-title">
-            <span class="lane-key-label">Lane</span>
+            <span x-show="!lane.name" class="lane-key-label">Lane</span>
+            <span x-show="lane.name" class="lane-key-name" x-text="lane.name"></span>
             <span class="lane-key-number" :style="'font-size:' + laneSize.num + 'px'" x-text="lane.number"></span>
           </span>
           <span class="call-light" :class="ledClass(lane)"
@@ -198,7 +201,7 @@
         <span class="call-light led-on w-24 h-24" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="call-icon"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
         </span>
-        <p class="text-xl font-extrabold text-ink" x-text="callLane ? 'Lane ' + callLane.number : ''"></p>
+        <p class="text-xl font-extrabold text-ink" x-text="laneName(callLane)"></p>
         <p class="text-3xl font-extrabold tabular-nums" data-testid="call-timer" x-text="call && elapsed(call.since)"></p>
         <p x-show="call && call.restricted" class="text-[11px] text-center text-dim leading-snug">
           Answered without logging in: volume and hang up only.
@@ -316,7 +319,7 @@
               <path d="M3 4h18v12H3zM9 18h6v2H9z"/>
             </svg>
             <span class="text-[10px] font-extrabold leading-none truncate max-w-full"
-                  x-text="d.kind === 'lane' ? 'Lane ' + d.number : (d.id === consoleInfo.id ? 'This' : 'Con ' + d.id.replace(/^\D+/, ''))"></span>
+                  x-text="d.kind === 'lane' ? laneName(d) : (d.id === consoleInfo.id ? 'This' : 'Con ' + d.id.replace(/^\D+/, ''))"></span>
             <span class="status-dot w-2.5 h-2.5 border-0" :class="'status-' + (d.health === 'ok' ? 'ok' : d.health)" aria-hidden="true"></span>
           </button>
         </template>
@@ -563,16 +566,19 @@
       <!-- ---- Lanes: number (1-16, gaps allowed) and LED colour ---- -->
       <template x-if="settings && settingsTab === 'lanes'">
         <div class="flex flex-col">
-          <span class="eyebrow mb-1">Lanes · number and colour</span>
+          <span class="eyebrow mb-1">Lanes · name, number and colour</span>
           <template x-for="lane in settings.lanes" :key="lane.id">
             <div class="flex items-center gap-2.5 py-1 border-b border-line-d" :style="laneVars(lane)">
               <span class="call-light led-on w-8 h-8 text-xs font-bold tabular-nums shrink-0" aria-hidden="true" x-text="lane.number"></span>
-              <span class="mono text-[11px] text-mute w-16 truncate" x-text="lane.id"></span>
-              <button type="button" class="btn btn-sm w-28 justify-between" :aria-label="'Number for ' + lane.id"
+              <button type="button" class="btn btn-sm flex-1 min-w-0 justify-start" :aria-label="'Name for ' + lane.id"
+                      x-on:pointerup.prevent.throttle.250ms="editLaneName(lane)">
+                <span class="truncate" :class="lane.name ? '' : 'text-mute'" x-text="laneName(lane)"></span>
+              </button>
+              <button type="button" class="btn btn-sm w-24 justify-between shrink-0" :aria-label="'Number for ' + lane.id"
                       x-on:pointerup.prevent.throttle.250ms="editLaneNumber(lane)">
                 <span>Lane</span><span class="text-base tabular-nums" x-text="lane.number"></span>
               </button>
-              <button type="button" class="btn btn-sm flex-1 justify-start capitalize" :aria-label="'Colour for ' + lane.id"
+              <button type="button" class="btn btn-sm w-32 shrink-0 justify-start capitalize" :aria-label="'Colour for ' + lane.id"
                       x-on:pointerup.prevent.throttle.250ms="pickLaneColor(lane)">
                 <span class="w-5 h-5 rounded-sm" style="background:var(--lane)"></span>
                 <span x-text="lane.color"></span>
@@ -786,13 +792,18 @@
                       :aria-label="'Key ' + (key === ' ' ? 'space' : key)"
                       :class="key === ' ' ? 'w-28' : (kb.mode === 'number' || kb.mode === 'pin' ? 'w-20' : 'w-[3.9rem]')"
                       x-on:pointerup.prevent.throttle.120ms="kbKey(key)"
-                      x-text="key === ' ' ? 'SPACE' : key"></button>
+                      x-text="kbKeyLabel(key)"></button>
             </template>
           </div>
         </template>
       </div>
 
       <div class="flex gap-2.5">
+        <!-- Shift: capitalise the next letter; tap again to lock caps. -->
+        <button type="button" class="btn w-28" aria-label="Shift" x-show="kb.mode === 'text'"
+                :aria-pressed="kb.caps" :class="kb.caps ? 'btn-selected' : ''"
+                x-on:pointerup.prevent.throttle.200ms="kbShift()"
+                x-text="kb.capsLock ? '⇪ Caps' : '⇧ Shift'"></button>
         <button type="button" class="btn flex-1" aria-label="Backspace"
                 x-on:pointerup.prevent.throttle.120ms="kbBackspace()">Delete</button>
         <button type="button" class="btn flex-1" aria-label="Cancel entry"

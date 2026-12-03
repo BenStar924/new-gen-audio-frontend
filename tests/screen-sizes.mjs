@@ -109,6 +109,15 @@ async function checkSize(browser, base, lanes, [w, h, inches]) {
   await page.goto(base + (inches ? `/?panel=${inches}` : "/"));
   await settle(page);
 
+  // Custom lane names, the longest allowed (24 characters), on the first two
+  // lanes; the rest keep the default "Lane N".
+  for (const [lane, name] of [["lane-1", "Drive-up Pharmacy Window"], ["lane-2", "Commercial Banking No. 2"]]) {
+    await fetch(`${base}/api/settings/lane`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lane, name }),
+    }).catch(() => {});
+  }
+
   // Main, with every call state on show.
   const states = [["lane-2", "ringing"], ["lane-3", "busy"], ["lane-4", "held"]];
   for (const [lane, state] of states) await sim(base, "lane", { lane, state }).catch(() => {});

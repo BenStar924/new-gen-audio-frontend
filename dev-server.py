@@ -212,6 +212,7 @@ def build_site(lanes, consoles, role):
         "color": LANE_COLORS[i % len(LANE_COLORS)],
         "health": "ok", "codes": [], "call": {"state": "idle", "since": None},
         "restarting_until": None,
+        "name": "",
     } for i in range(lanes)]
 
     devices.append(console_devs[0])
@@ -296,8 +297,12 @@ def consoles():
     return [d for d in state["devices"] if d["kind"] == "console"]
 
 
+MAX_LANE_NAME = 24
+
+
 def lane_label(lane):
-    return "Lane %d" % lane["number"]
+    """A lane's display name: its custom name, or "Lane N" by default."""
+    return lane["name"] or "Lane %d" % lane["number"]
 
 
 def can(capability):
@@ -348,7 +353,8 @@ def status_payload():
         item = {"id": d["id"], "kind": d["kind"], "position": d["position"],
                 "health": d["health"], "codes": d["codes"]}
         if d["kind"] == "lane":
-            item.update({"number": d["number"], "color": d["color"], "call": dict(d["call"])})
+            item.update({"number": d["number"], "name": d["name"], "color": d["color"],
+                         "call": dict(d["call"])})
         else:
             item["role"] = d["role"]
         out_devices.append(item)
@@ -377,7 +383,7 @@ def status_payload():
 
 def settings_payload():
     data = {
-        "lanes": [{"id": l["id"], "number": l["number"], "color": l["color"]}
+        "lanes": [{"id": l["id"], "number": l["number"], "name": l["name"], "color": l["color"]}
                   for l in sorted(lanes(), key=lambda l: l["number"])],
         "consoles": [{"id": c["id"], "position": c["position"], "role": c["role"],
                       "outputs": [dict(o) for o in c["outputs"]],
@@ -652,13 +658,20 @@ def dispatch(path, body):
     # ---- settings (master only)
     if path == "/api/settings/lane":
         require_settings()
-        if state["service_panel"]:
-            raise Conflict("Lane numbers and colours come from the Service Panel")
         lane = find_device(need(body, "lane", "str"))
         if not lane or lane["kind"] != "lane":
             raise BadRequest("no such lane")
         number = need(body, "number", "int") if "number" in body else None
         color = need(body, "color", "str") if "color" in body else None
+        name = need(body, "name", "str").strip() if "name" in body else None
+        if state["service_panel"] and (number is not None or color is not None):
+            # Names are always the site's own; numbers and colours are not.
+            raise Conflict("Lane numbers and colours come from the Service Panel")
+        if name is not None:
+            if len(name) > MAX_LANE_NAME:
+                raise BadRequest("Lane names are at most %d characters" % MAX_LANE_NAME)
+            if any(ord(ch) < 32 for ch in name):
+                raise BadRequest("Lane names can't contain control characters")
         if number is not None:
             if not 1 <= number <= 16:
                 raise BadRequest("Lane numbers are 1 to 16")
@@ -670,6 +683,8 @@ def dispatch(path, body):
             lane["number"] = number
         if color is not None:
             lane["color"] = color
+        if name is not None:
+            lane["name"] = name     # "" puts it back to "Lane N"
         mark_sync()
         return {}
     if path == "/api/settings/console":
@@ -742,7 +757,7 @@ def dispatch(path, body):
     if path == "/api/config/save":
         require_settings()
         backup["snapshot"] = {
-            "lanes": [(l["id"], l["number"], l["color"]) for l in lanes()],
+            "lanes": [(l["id"], l["number"], l["color"], l["name"]) for l in lanes()],
             "consoles": [(c["id"], c["default_output"], c["default_volume"],
                           dict(c["engineering"])) for c in consoles()],
             "engineering_site": dict(state["engineering_site"]),
@@ -757,10 +772,10 @@ def dispatch(path, body):
         snap = backup["snapshot"]
         if not snap:
             raise Conflict("No saved configuration found")
-        for lid, number, color in snap["lanes"]:
+        for lid, number, color, name in snap["lanes"]:
             l = find_device(lid)
             if l:
-                l["number"], l["color"] = number, color
+                l["number"], l["color"], l["name"] = number, color, name
         for cid, out, vol, eng in snap["consoles"]:
             c = find_device(cid)
             if c:
