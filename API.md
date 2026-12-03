@@ -148,9 +148,18 @@ The UI never shows *which* console has a lane.
   "volume": 60, "output": "speaker", "restricted": false }
 ```
 
-`volume` applies to this call only; after hang-up it resets to the console's
-default. `output` starts at the console's default output. `restricted` is true
-for a call answered without a PIN.
+**Volume and output carry over from call to call on the same console.** A new
+call starts at the volume and on the output the last call on this console
+used, whichever lane it is.
+- If that output is no longer connected, the call starts on the console's
+  default output if that is connected, or else the built-in speaker.
+- Restarting the console resets both to the console's defaults, and so does
+  changing a default in Settings.
+- The mic always starts live.
+- (The design document had volume reset after every call; it carries over
+  instead, by request.)
+
+`restricted` is true for a call answered without a PIN.
 
 ### The status light (computed by the UI)
 
@@ -169,8 +178,8 @@ for a call answered without a PIN.
 | `POST /api/call/hangup` | `{}` | `409` with no active call |
 | `POST /api/call/hold` | `{}` | **Hangs up**, and leaves the lane in `held` for every console. `409` with no active call |
 | `POST /api/call/mic` | `{"muted": true}` | `409` with no active call |
-| `POST /api/call/volume` | `{"value": 65}` | 0–100, this call only. `409` with no active call |
-| `POST /api/call/output` | `{"id": "headset"}` | Must be one of `outputs`, otherwise `400`. This call only |
+| `POST /api/call/volume` | `{"value": 65}` | 0–100. Also becomes this console's volume for the next call. `409` with no active call |
+| `POST /api/call/output` | `{"id": "headset"}` | Must be one of `outputs`, otherwise `400`. Also becomes this console's output for the next call |
 
 ### Session
 
@@ -226,7 +235,7 @@ the `settings` capability (`manage_users` for the user endpoints).
 | Endpoint | Body | Notes |
 | --- | --- | --- |
 | `POST /api/settings/lane` | `{"lane", "number"?, "color"?, "name"?}` | `number` must be 1–16 and not used by another lane, and `color` must be a lane-color id; otherwise `400`. `name` is any text up to 24 characters after trimming, with no control characters, otherwise `400`; `""` goes back to the default "Lane N". `409` for `number` or `color` when `service_panel` is on; names are always the site's own |
-| `POST /api/settings/console` | `{"console", "default_output"?, "default_volume"?}` | Per-console defaults, set centrally. `default_output` must be one of that console's `outputs`. Noise cancellation and other audio tuning are on the Engineering screen, not here |
+| `POST /api/settings/console` | `{"console", "default_output"?, "default_volume"?}` | Per-console defaults, set centrally: what a console starts with after a restart. Setting one also changes that console's current call volume or output straight away. `default_output` must be one of that console's `outputs`. Noise cancellation and other audio tuning are on the Engineering screen, not here |
 | `POST /api/settings/site` | `{"login_required"?, "autolock_minutes"?}` | Auto-lock takes 15–480 minutes. Turning login off signs the console in as Hamilton Audio |
 | `POST /api/users` | `{"name", "pin", "role"}` | Creates a user. The name must be unique (case-insensitive), the PIN exactly 4 digits, and the role one of `user`, `technician`, `admin`, `owner`. `409` if the name already exists |
 | `POST /api/users/update` | `{"name", "role"?, "pin"?}` | Changes a role (`disabled` included) or resets a PIN. The built-in user can't be changed (`409`). Nothing is ever deleted |

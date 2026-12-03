@@ -205,6 +205,10 @@ def build_site(lanes, consoles, role):
             "health": "ok", "codes": [],
             "outputs": [{"id": "speaker", "name": "Built-in speaker"}],
             "default_output": "speaker", "default_volume": 60,
+            # What this console's last call used. The next call starts from
+            # these; a restart (and a change in Settings) resets them to the
+            # defaults above.
+            "call_volume": 60, "call_output": "speaker",
             "engineering": engineering_defaults("console"),
         })
     lane_devs = [{
@@ -402,6 +406,17 @@ def settings_payload():
 
 # ---------------------------------------------------------------- commands
 
+def start_output(console):
+    """The output a new call starts on: the one the last call used if it is
+    still connected, else the console's default if connected, else the
+    built-in speaker."""
+    connected = [o["id"] for o in console["outputs"]]
+    for choice in (console["call_output"], console["default_output"]):
+        if choice in connected:
+            return choice
+    return "speaker"
+
+
 def require_call():
     if not state["call"]:
         raise Conflict("No call in progress")
@@ -494,8 +509,8 @@ def cmd_call(body):
     outputs = [o["id"] for o in mine["outputs"]]
     lane["call"] = {"state": "active", "since": time.time()}
     state["call"] = {"lane": lane["id"], "since": time.time(), "mic_muted": False,
-                     "volume": mine["default_volume"],
-                     "output": mine["default_output"] if mine["default_output"] in outputs else "speaker",
+                     "volume": mine["call_volume"],
+                     "output": start_output(mine),
                      "restricted": restricted}
     log("%s %s" % ("Answered" if st == "ringing" else "Called", lane_label(lane)))
     return {}
@@ -526,6 +541,7 @@ def dispatch(path, body):
     if path == "/api/call/volume":
         value = need_pct(body, "value")
         require_call()["volume"] = value
+        me()["call_volume"] = value         # carried into the next call
         return {}
     if path == "/api/call/output":
         out = need(body, "id", "str")
@@ -533,6 +549,7 @@ def dispatch(path, body):
         if out not in [o["id"] for o in me()["outputs"]]:
             raise BadRequest("That audio output isn't connected")
         call["output"] = out
+        me()["call_output"] = out           # carried into the next call
         return {}
 
     # ---- session
@@ -563,6 +580,9 @@ def dispatch(path, body):
         if state["call"]:
             raise Conflict("Hang up before restarting")
         log("Software restart requested")
+        # Restarting this console forgets its carried-over call volume and output.
+        mine = me()
+        mine["call_volume"], mine["call_output"] = mine["default_volume"], mine["default_output"]
         return {}
     if path == "/api/logs/export":
         if not state["usb"]:
@@ -697,9 +717,9 @@ def dispatch(path, body):
         if out is not None and out not in [o["id"] for o in c["outputs"]]:
             raise BadRequest("That output isn't connected to this console")
         if out is not None:
-            c["default_output"] = out
+            c["default_output"] = c["call_output"] = out
         if vol is not None:
-            c["default_volume"] = vol
+            c["default_volume"] = c["call_volume"] = vol
         mark_sync()
         return {}
     if path == "/api/settings/site":
@@ -780,6 +800,7 @@ def dispatch(path, body):
             c = find_device(cid)
             if c:
                 c["default_output"], c["default_volume"] = out, vol
+                c["call_output"], c["call_volume"] = out, vol
                 c["engineering"] = dict(eng)
         state["engineering_site"] = dict(snap["engineering_site"])
         users[:] = copy.deepcopy(snap["users"])

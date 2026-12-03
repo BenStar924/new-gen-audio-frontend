@@ -541,6 +541,7 @@ def check_calls(b, r):
                 "got %r" % find_dev(s, lane["id"]))
         r.check("a call placed while logged in is not restricted", call.get("restricted") is False,
                 "got %r" % call.get("restricted"))
+        start_volume, start_output = call.get("volume"), call.get("output")
 
         other = next((l for l in lanes_of(s) if l["id"] != lane["id"]), None)
         if other:
@@ -555,13 +556,20 @@ def check_calls(b, r):
         st, res = b.post("/api/call/mic", {"muted": True})
         expect(r, "mute the mic -> 200", st, res, 200)
         r.check("call.mic_muted follows", (b.status().get("call") or {}).get("mic_muted") is True, "")
-        st, res = b.post("/api/call/volume", {"value": 65})
-        expect(r, "set call volume 65 -> 200", st, res, 200)
-        r.check("call.volume follows", (b.status().get("call") or {}).get("volume") == 65, "")
+        new_volume = 65 if start_volume != 65 else 40
+        st, res = b.post("/api/call/volume", {"value": new_volume})
+        expect(r, "set call volume %d -> 200" % new_volume, st, res, 200)
+        r.check("call.volume follows", (b.status().get("call") or {}).get("volume") == new_volume, "")
         st, res = b.post("/api/call/output", {"id": "no-such-output"})
         expect(r, "an output that isn't connected -> 400", st, res, 400)
-        st, res = b.post("/api/call/output", {"id": "speaker"})
-        expect(r, "output 'speaker' -> 200", st, res, 200)
+        connected = [o.get("id") for o in s.get("outputs") or [] if isinstance(o, dict)]
+        new_output = next((o for o in connected if o != start_output), None)
+        if new_output:
+            st, res = b.post("/api/call/output", {"id": new_output})
+            expect(r, "switch output to %r -> 200" % new_output, st, res, 200)
+        else:
+            st, res = b.post("/api/call/output", {"id": "speaker"})
+            expect(r, "output 'speaker' -> 200", st, res, 200)
 
         st, res = b.post("/api/call/hold", {})
         expect(r, "hold -> 200", st, res, 200)
@@ -582,6 +590,24 @@ def check_calls(b, r):
         r.check("after hang-up: call is null and the lane is idle",
                 s.get("call") is None and ((find_dev(s, lane["id"]) or {}).get("call") or {}).get("state") == "idle",
                 "call %r, lane %r" % (s.get("call"), find_dev(s, lane["id"])))
+
+        # Volume and output carry over to the next call, on any lane.
+        next_lane = next((l for l in lanes_of(s) if l["id"] != lane["id"] and l.get("health") != "error"
+                          and (l.get("call") or {}).get("state") == "idle"), lane)
+        st, res = b.post("/api/call", {"lane": next_lane["id"]})
+        if expect(r, "a new call on %s -> 200" % next_lane["id"], st, res, 200):
+            call = b.status().get("call") or {}
+            r.check("the new call starts at the last call's volume (%d)" % new_volume,
+                    call.get("volume") == new_volume, "got %r" % call.get("volume"))
+            if new_output:
+                r.check("the new call starts on the last call's output (%r)" % new_output,
+                        call.get("output") == new_output, "got %r" % call.get("output"))
+            else:
+                r.skip("output carries over", "only one output connected")
+            # Put this console back as it was.
+            b.post("/api/call/volume", {"value": start_volume})
+            b.post("/api/call/output", {"id": start_output})
+            b.post("/api/call/hangup", {})
     finally:
         if b.status().get("call"):
             b.post("/api/call/hangup", {})
