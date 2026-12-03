@@ -8,7 +8,7 @@ it. Treat the test, not either codebase, as the interface.
     python3 contract-test.py                     # read-only, safe on a live console
     python3 contract-test.py --bench             # also places calls and changes settings
     python3 contract-test.py --bench --user "Pat Admin" --pin 3333
-    python3 contract-test.py --bench --dev-password 9999
+    python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468
     python3 contract-test.py --url http://127.0.0.1:8000
 
 Read-only mode sends GET requests only and changes nothing.
@@ -392,20 +392,22 @@ def check_reads(b, r, s):
                          for l in cfg.get("lanes") or [] if isinstance(l, dict))
             r.check("settings.lanes match the lanes in status", want == got, "status %r, settings %r" % (want, got))
             cons = cfg.get("consoles")
-            r.check("settings.consoles are {id, role, outputs, default_output, default_volume, noise_cancellation}",
+            r.check("settings.consoles are {id, role, outputs, default_output, default_volume}",
                     isinstance(cons, list) and cons and all(
                         isinstance(x, dict) and is_str(x.get("id")) and x.get("role") in ("master", "operator")
                         and isinstance(x.get("outputs"), list)
                         and x.get("default_output") in [o.get("id") for o in x["outputs"] if isinstance(o, dict)]
-                        and pct(x.get("default_volume")) and is_bool(x.get("noise_cancellation"))
+                        and pct(x.get("default_volume"))
                         for x in cons), "got %r" % cons)
+            r.check("audio tuning is not in settings (it is on the Engineering screen)",
+                    all("noise_cancellation" not in x for x in cons if isinstance(x, dict)),
+                    "settings.consoles still carries noise_cancellation")
             site = cfg.get("site")
             r.check("settings.site is {login_required, autolock_minutes, pin_length: 4}",
                     isinstance(site, dict) and is_bool(site.get("login_required"))
                     and is_int(site.get("autolock_minutes")) and site.get("pin_length") == 4, "got %r" % site)
             r.check("settings.lane_colors is the 16 lane colours", cfg.get("lane_colors") == LANE_COLORS,
                     "got %r" % cfg.get("lane_colors"))
-            r.check("settings.tier1 is a list", isinstance(cfg.get("tier1"), list), "got %r" % cfg.get("tier1"))
             if can(s, "manage_users"):
                 users = cfg.get("users")
                 r.check("settings.users is [{name, role, builtin}] including %s" % BUILTIN_USER,
@@ -648,7 +650,7 @@ def check_settings(b, r):
     if cons:
         for body, what in (({"console": cons["id"], "default_volume": 101}, "default volume 101"),
                            ({"console": cons["id"], "default_output": "no-such-output"}, "an unconnected output"),
-                           ({"console": cons["id"], "noise_cancellation": 1}, "noise_cancellation as a number")):
+                           ({"console": cons["id"], "default_volume": "45"}, "default volume as a string")):
             st, res = b.post("/api/settings/console", body)
             expect(r, "console setting with %s -> 400" % what, st, res, 400)
         try:
@@ -695,6 +697,125 @@ def check_settings(b, r):
 
 # ---------------------------------------------------------------- main
 
+def param_value_ok(p, v):
+    """Whether v is a valid value for engineering parameter p."""
+    t = p.get("type")
+    if t == "bool":
+        return is_bool(v)
+    if t == "int":
+        return (is_int(v) and is_int(p.get("min")) and is_int(p.get("max")) and is_int(p.get("step"))
+                and p["min"] <= v <= p["max"] and (v - p["min"]) % p["step"] == 0)
+    if t == "enum":
+        return v in [o.get("id") for o in p.get("options") or [] if isinstance(o, dict)]
+    return False
+
+
+def check_engineering(b, r, args):
+    r.section("Engineering (bench: values are put back; defaults are never restored)")
+    s = b.status()
+    is_master = (s.get("console") or {}).get("role") == "master"
+
+    if not is_master:
+        st, res = b.post("/api/auth", {"scope": "engineering", "password": args.engineering_code or "0000"})
+        expect(r, "engineering unlock on an Operator console -> 403", st, res, 403)
+        st, _, res = b.get_json("/api/engineering")
+        r.check("GET /api/engineering on an Operator console -> 403", st == 403, "status %s" % st)
+        return
+
+    b.post("/api/engineering/lock", {})
+    st, _, res = b.get_json("/api/engineering")
+    r.check("GET /api/engineering while locked -> 403", st == 403, "status %s" % st)
+    st, res = b.post("/api/engineering/param", {"param": "x", "value": True})
+    expect(r, "set a parameter while locked -> 403", st, res, 403)
+    st, res = b.post("/api/auth", {"scope": "engineering", "password": "definitely-wrong"})
+    expect(r, "engineering unlock with a wrong code -> 403", st, res, 403)
+
+    if not args.engineering_code:
+        r.skip("engineering screen contents", "pass --engineering-code to check them")
+        return
+
+    st, res = b.post("/api/auth", {"scope": "engineering", "password": args.engineering_code})
+    if not expect(r, "engineering unlock with the right code -> 200", st, res, 200):
+        return
+    r.check("unlock answers expires_in (seconds, > 0)",
+            isinstance(res, dict) and is_int(res.get("expires_in")) and res["expires_in"] > 0, "got %r" % res)
+    try:
+        st, _, e = b.get_json("/api/engineering")
+        if not r.check("GET /api/engineering -> 200 with an object", st == 200 and isinstance(e, dict),
+                       "status %s" % st):
+            return
+        groups = [g.get("id") for g in e.get("groups") or [] if isinstance(g, dict)]
+        r.check("groups are [{id, label}]",
+                isinstance(e.get("groups"), list) and all(
+                    isinstance(g, dict) and is_str(g.get("id")) and is_str(g.get("label")) for g in e["groups"]),
+                "got %r" % e.get("groups"))
+        params = e.get("params")
+        bad = []
+        for p in params if isinstance(params, list) else []:
+            if not (isinstance(p, dict) and is_str(p.get("id")) and is_str(p.get("label"))
+                    and p.get("group") in groups and p.get("scope") in ("console", "site")
+                    and p.get("type") in ("bool", "int", "enum") and param_value_ok(p, p.get("default"))):
+                bad.append(p.get("id") if isinstance(p, dict) else repr(p))
+        r.check("params are well-formed (id, label, group, scope, type, valid default)",
+                isinstance(params, list) and not bad, "bad: %r" % bad)
+        cons = [c.get("id") for c in e.get("consoles") or [] if isinstance(c, dict)]
+        status_cons = [d.get("id") for d in s.get("devices") or [] if isinstance(d, dict) and d.get("kind") == "console"]
+        r.check("engineering.consoles are the consoles in status", sorted(cons) == sorted(status_cons),
+                "engineering %r, status %r" % (cons, status_cons))
+        values = e.get("values") if isinstance(e.get("values"), dict) else {}
+        bad = []
+        for p in params if isinstance(params, list) else []:
+            keys = ["site"] if p.get("scope") == "site" else cons
+            for k in keys:
+                if not param_value_ok(p, (values.get(k) or {}).get(p.get("id"))):
+                    bad.append("%s/%s" % (k, p.get("id")))
+        r.check("values hold a valid value for every parameter and target", not bad, "bad: %r" % bad[:8])
+        info = e.get("info")
+        r.check("info is {console id: [{label, value}]}",
+                isinstance(info, dict) and all(
+                    isinstance(v, list) and all(isinstance(i, dict) and is_str(i.get("label")) and is_str(i.get("value"))
+                                                for i in v) for v in info.values()), "got %r" % info)
+
+        params = [p for p in params or [] if isinstance(p, dict)]
+        by_type = {t: next((p for p in params if p.get("type") == t and p.get("scope") == "console"), None)
+                   for t in ("bool", "int", "enum")}
+        console_id = (s.get("console") or {}).get("id")
+        cases = [({"param": "no-such-parameter", "value": True, "console": console_id}, "an unknown parameter")]
+        if by_type["bool"]:
+            p = by_type["bool"]
+            cases += [({"param": p["id"], "value": "yes", "console": console_id}, "a bool as a string"),
+                      ({"param": p["id"], "value": True}, "a console parameter without console"),
+                      ({"param": p["id"], "value": True, "console": "no-such-console"}, "an unknown console")]
+        if by_type["int"]:
+            p = by_type["int"]
+            cases += [({"param": p["id"], "value": p["max"] + p["step"], "console": console_id}, "an int above max"),
+                      ({"param": p["id"], "value": p["min"] - p["step"], "console": console_id}, "an int below min")]
+            if p["step"] > 1:
+                cases.append(({"param": p["id"], "value": p["min"] + 1, "console": console_id}, "an int off its step"))
+        if by_type["enum"]:
+            cases.append(({"param": by_type["enum"]["id"], "value": "no-such-option", "console": console_id},
+                          "an enum value that isn't an option"))
+        for body, what in cases:
+            st, res = b.post("/api/engineering/param", body)
+            expect(r, "engineering param with %s -> 400" % what, st, res, 400)
+
+        p = by_type["bool"]
+        if p:
+            old = (values.get(console_id) or {}).get(p["id"])
+            try:
+                st, res = b.post("/api/engineering/param", {"param": p["id"], "value": not old, "console": console_id})
+                expect(r, "flip %s on this console -> 200" % p["id"], st, res, 200)
+                _, _, e2 = b.get_json("/api/engineering")
+                r.check("the new value reads back", ((e2 or {}).get("values") or {}).get(console_id, {}).get(p["id"]) == (not old), "")
+            finally:
+                b.post("/api/engineering/param", {"param": p["id"], "value": old, "console": console_id})
+    finally:
+        st, res = b.post("/api/engineering/lock", {})
+        expect(r, "engineering lock -> 200", st, res, 200)
+        st, _, _ = b.get_json("/api/engineering")
+        r.check("locked again afterwards: GET /api/engineering -> 403", st == 403, "status %s" % st)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--url", default="http://127.0.0.1:8000")
@@ -704,6 +825,7 @@ def main():
     ap.add_argument("--user", help="log in as this user first, if the console is locked")
     ap.add_argument("--pin", help="that user's PIN")
     ap.add_argument("--dev-password", help="check that the Developer password is accepted")
+    ap.add_argument("--engineering-code", help="check the Engineering screen's API with this code")
     args = ap.parse_args()
 
     b = Backend(args.url, args.timeout)
@@ -724,6 +846,7 @@ def main():
             check_session(b, r, args)
             check_calls(b, r)
             check_settings(b, r)
+            check_engineering(b, r, args)
     except Unreachable as exc:
         print("\ncannot reach the backend at %s: %s" % (args.url, exc))
         return 2

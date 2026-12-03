@@ -1,4 +1,4 @@
-// Screen-size check: renders every main screen at every supported panel size
+// Screen-size check: renders every main screen (Engineering included) at every supported panel size
 // and lane count against dev-server.py, and fails if anything spills off the
 // screen or out of its panel, or if the page logs an error.
 //
@@ -143,6 +143,26 @@ async function checkSize(browser, base, lanes, [w, h, inches]) {
     await page.waitForTimeout(200);
     await check(`settings/${tab}`);
   }
+  // Engineering (code-locked), for a console and for the whole site.
+  const unlock = await fetch(`${base}/api/auth`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scope: "engineering", password: "2468" }),
+  });
+  if (!unlock.ok) problems.push(`engineering unlock failed: ${unlock.status}`);
+  await page.evaluate(() => {
+    const d = Alpine.$data(document.body);
+    d.eng = { unlocked: true, data: null, target: d.consoleInfo.id };
+    d.screen = "engineering";
+    d.loadEngineering();
+  });
+  await settle(page);
+  if ((await view(page)) !== "engineering") problems.push("the Engineering screen did not open");
+  await check("engineering");
+  await page.evaluate(() => { Alpine.$data(document.body).eng.target = "site"; });
+  await page.waitForTimeout(200);
+  await check("engineering/site");
+  await page.evaluate(() => Alpine.$data(document.body).exitEngineering());
+
   await page.evaluate(() => Alpine.$data(document.body).go("main"));
 
   // Locked, with a lane ringing and answer-without-PIN on.

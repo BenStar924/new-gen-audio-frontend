@@ -52,11 +52,15 @@ Each step makes more of the UI work, and you can watch it happen on the screen.
    `console`, `/api/logs/export`, `/api/help` with page images,
    `/api/reboot`, and `/api/lane/restart-audio`.
 5. **Developer**: `/api/auth`, and `POST`/`GET /api/app-log`.
-6. **Settings (Master only)**: `GET /api/settings`, then the `/api/settings/*`,
+6. **Engineering (Master only)**: `/api/auth` with scope `engineering`,
+   `GET /api/engineering`, and `/api/engineering/param`, `/defaults` and
+   `/lock`. Start with the placeholder parameter list, then swap in the
+   audio team's.
+7. **Settings (Master only)**: `GET /api/settings`, then the `/api/settings/*`,
    `/api/users*`, and `/api/config/*` commands, plus `status.sync`.
-7. **Login**: `login_required: true`, `/api/login/check`, `/api/login`, and
+8. **Login**: `login_required: true`, `/api/login/check`, `/api/login`, and
    `/api/lock`.
-8. **Master Controller integration**: roles, the other consoles' lanes as
+9. **Master Controller integration**: roles, the other consoles' lanes as
    `busy`/`held`, and ringing on every console.
 
 ## Rules API.md states that are easy to miss
@@ -136,7 +140,8 @@ sudo reboot
 | Answering from Locked without a PIN | Behind `features.answer_without_pin` (off); gives a restricted call |
 | Manual lock / switch user | Not provided. Auto-lock only |
 | Log export and config backup transport (USB? A2B SPI?) | `409` with a reason when there's nowhere to write |
-| Tier-1 audio settings | Settings → Audio shows "not yet specified" |
+| Audio tuning parameters (Tier 1 and any chip settings) | The Engineering screen draws whatever list the backend sends; the reference backend ships 8 placeholders (API.md, Engineering) |
+| Engineering code | Placeholder `2468` in `dev-server.py`; set the real one at install, and never send it to the UI |
 | Terminal on the Developer screen | Explains that the backend must provide it |
 | Timer lengths (idle, auto-lock, developer) | `TIMERS` in `app.js`, inside the stated ranges |
 | Nightly restart / resync | Backend job; not in the UI |

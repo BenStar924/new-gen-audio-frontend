@@ -47,7 +47,7 @@ python3 dev-server.py --demo                   # lanes ring by themselves
 
 Mock users (name / PIN / role): `Alex Teller` 1111 user · `Sam Tech` 2222
 technician · `Pat Admin` 3333 admin · `Jo Owner` 4444 owner · `Former Teller`
-5555 disabled. Developer password `9999`. With login off, every console is the
+5555 disabled. Developer password `9999`, engineering code `2468`. With login off, every console is the
 built-in `Hamilton Audio` owner.
 
 `/api/sim/...` endpoints (lane, device, console, outputs, features, login,
@@ -169,7 +169,8 @@ call always takes the whole screen, and a locked console always shows Locked.
 | Troubleshooting | Masthead wrench | This console's heartbeats and codes; Download log, Help, Restart software. Master: the A2B chain diagram and Restart lane audio |
 | Help | Troubleshooting → Help | Manuals as page images (WPE has no PDF viewer) |
 | Developer | Long-press the logo (2 s) on Locked or Troubleshooting, then password | Terminal *or* App log, one per visit |
-| Settings | Masthead gear: **Master only**, technician and up | Lanes (number, colour), Consoles (defaults), Users (admin/owner), Site (login, auto-lock), Audio (tier-1, TBD), Backup |
+| Engineering | Troubleshooting → Engineering, **Master only**, then the engineering code (whoever is logged in) | Fine audio tuning tellers and admins shouldn't change: noise cancellation and suppression, echo cancellation, automatic gain, mic gain, volume limit, ring volume, beam mode. Per console or for the whole site, plus read-only device details. The parameter list comes from the backend, so the audio team can change it without a UI release. Locks after 10 min idle or on exit |
+| Settings | Masthead gear: **Master only**, technician and up | Lanes (number, colour), Consoles (defaults), Users (admin/owner), Site (login, auto-lock), Backup. Audio tuning is on Engineering, not here |
 | Screensaver | 5 min idle, not during a call or a ring | Any touch wakes it (and is swallowed); a ring clears it |
 
 **Role gating goes through one check**, `can(capability)`, against the

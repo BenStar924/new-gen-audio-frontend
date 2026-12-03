@@ -49,6 +49,52 @@ USER_ROLES = ["user", "technician", "admin", "owner"]
 ALL_ROLES = USER_ROLES + ["disabled"]
 BUILTIN_USER = "Hamilton Audio"   # the MVP auto-login account
 DEV_PASSWORD = "9999"
+ENGINEERING_CODE = "2468"         # placeholder; the real one is set at install
+ENGINEERING_WINDOW = 600          # seconds an unlock lasts without activity
+
+# Engineering parameters. PLACEHOLDERS for the audio team's list (Tier 1 and
+# any chip settings they choose to expose): the UI renders whatever this list
+# says, so changing it needs no UI release. `scope` "console" means one value
+# per console, "site" one value for the whole site.
+ENGINEERING_GROUPS = [
+    {"id": "processing", "label": "Voice processing"},
+    {"id": "levels", "label": "Levels"},
+    {"id": "chip", "label": "Audio chip"},
+]
+ENGINEERING_PARAMS = [
+    {"id": "noise_cancellation", "group": "processing", "scope": "console", "type": "bool",
+     "label": "Noise cancellation", "default": True,
+     "help": "Removes steady background noise (engines, wind) from the lane microphone."},
+    {"id": "noise_suppression", "group": "processing", "scope": "console", "type": "enum",
+     "label": "Noise suppression strength", "default": "medium",
+     "options": [{"id": "low", "label": "Low"}, {"id": "medium", "label": "Medium"},
+                 {"id": "high", "label": "High"}],
+     "help": "Higher removes more noise but can make voices sound thin."},
+    {"id": "echo_cancellation", "group": "processing", "scope": "console", "type": "bool",
+     "label": "Echo cancellation", "default": True,
+     "help": "Stops the customer hearing themselves back through the lane speaker."},
+    {"id": "auto_gain", "group": "processing", "scope": "console", "type": "bool",
+     "label": "Automatic gain", "default": True,
+     "help": "Evens out quiet and loud voices."},
+    {"id": "mic_gain", "group": "levels", "scope": "console", "type": "int",
+     "label": "Microphone gain", "default": 0, "min": -12, "max": 12, "step": 1, "unit": "dB",
+     "help": "Applied before processing."},
+    {"id": "volume_limit", "group": "levels", "scope": "console", "type": "int",
+     "label": "Call volume limit", "default": 100, "min": 50, "max": 100, "step": 5, "unit": "%",
+     "help": "The highest call volume a teller can set on this console."},
+    {"id": "ring_volume", "group": "levels", "scope": "site", "type": "int",
+     "label": "Ring volume", "default": 70, "min": 10, "max": 100, "step": 5, "unit": "%",
+     "help": "How loud an incoming call rings, on every console."},
+    {"id": "beam_mode", "group": "chip", "scope": "console", "type": "enum",
+     "label": "Microphone beam", "default": "adaptive",
+     "options": [{"id": "fixed", "label": "Fixed"}, {"id": "adaptive", "label": "Adaptive"}],
+     "help": "Adaptive follows the speaker; fixed points straight ahead."},
+]
+ENGINEERING_BY_ID = {p["id"]: p for p in ENGINEERING_PARAMS}
+
+
+def engineering_defaults(scope):
+    return {p["id"]: p["default"] for p in ENGINEERING_PARAMS if p["scope"] == scope}
 
 # The provisional capability matrix. It must match CAPABILITIES in app.js.
 CAPABILITIES = {
@@ -159,7 +205,7 @@ def build_site(lanes, consoles, role):
             "health": "ok", "codes": [],
             "outputs": [{"id": "speaker", "name": "Built-in speaker"}],
             "default_output": "speaker", "default_volume": 60,
-            "noise_cancellation": True,
+            "engineering": engineering_defaults("console"),
         })
     lane_devs = [{
         "id": "lane-%d" % (i + 1), "kind": "lane", "number": i + 1,
@@ -206,6 +252,8 @@ def reset_site(args):
         "branding": {"title": "", "theme": {}, "brand": {"base": "", "shade": "base"}},
         "service_panel": False,
         "usb": True,
+        "engineering_until": 0,
+        "engineering_site": engineering_defaults("site"),
         "sync_changed": None,
         "message": "",
     })
@@ -334,13 +382,11 @@ def settings_payload():
         "consoles": [{"id": c["id"], "position": c["position"], "role": c["role"],
                       "outputs": [dict(o) for o in c["outputs"]],
                       "default_output": c["default_output"],
-                      "default_volume": c["default_volume"],
-                      "noise_cancellation": c["noise_cancellation"]}
+                      "default_volume": c["default_volume"]}
                      for c in sorted(consoles(), key=lambda c: c["position"])],
         "site": {"login_required": state["login_required"],
                  "autolock_minutes": state["autolock_minutes"], "pin_length": 4},
         "lane_colors": list(LANE_COLORS),
-        "tier1": [],
     }
     if can("manage_users"):
         data["users"] = [{"name": u["name"], "role": u["role"], "builtin": u["builtin"]}
@@ -354,6 +400,53 @@ def require_call():
     if not state["call"]:
         raise Conflict("No call in progress")
     return state["call"]
+
+
+def require_engineering():
+    """Engineering is Master-only and needs a recent unlock with the
+    engineering code; any engineering request keeps the unlock alive."""
+    if me()["role"] != "master":
+        raise Forbidden("Engineering is only available on the Master Console")
+    if time.time() > state["engineering_until"]:
+        raise Forbidden("Engineering is locked. Enter the engineering code.")
+    state["engineering_until"] = time.time() + ENGINEERING_WINDOW
+
+
+def engineering_value(param, body):
+    """The new value for `param` from body["value"], or 400. Never clamped."""
+    if param["type"] == "bool":
+        return need(body, "value", "bool")
+    if param["type"] == "int":
+        v = need(body, "value", "int")
+        if not param["min"] <= v <= param["max"] or (v - param["min"]) % param["step"]:
+            raise BadRequest("%s must be %d to %d in steps of %d" %
+                             (param["label"], param["min"], param["max"], param["step"]))
+        return v
+    v = need(body, "value", "str")
+    if v not in [o["id"] for o in param["options"]]:
+        raise BadRequest("%s can't be %r" % (param["label"], v))
+    return v
+
+
+def engineering_payload():
+    out_consoles = sorted(consoles(), key=lambda c: c["position"])
+    return {
+        "expires_in": max(0, int(state["engineering_until"] - time.time())),
+        "groups": copy.deepcopy(ENGINEERING_GROUPS),
+        "params": copy.deepcopy(ENGINEERING_PARAMS),
+        "consoles": [{"id": c["id"], "role": c["role"], "position": c["position"]}
+                     for c in out_consoles],
+        "values": dict({"site": dict(state["engineering_site"])},
+                       **{c["id"]: dict(c["engineering"]) for c in out_consoles}),
+        # Read-only facts per console. PLACEHOLDERS for what the backend can
+        # actually report.
+        "info": {c["id"]: [
+            {"label": "Audio chip", "value": "XVF3800 (placeholder)"},
+            {"label": "Chip firmware", "value": "v0.0.0 (placeholder)"},
+            {"label": "A2B node", "value": str(c["position"])},
+            {"label": "I2C link", "value": "OK" if state["i2c"] else "FAILED"},
+        ] for c in out_consoles},
+    }
 
 
 def require_settings(capability="settings"):
@@ -495,12 +588,56 @@ def dispatch(path, body):
     if path == "/api/auth":
         scope = need(body, "scope", "str")
         password = need(body, "password", "str")
+        if scope == "engineering":
+            if me()["role"] != "master":
+                raise Forbidden("Engineering is only available on the Master Console")
+            if password != ENGINEERING_CODE:
+                log("Failed engineering unlock", "warn")
+                raise Forbidden("Incorrect engineering code")
+            state["engineering_until"] = time.time() + ENGINEERING_WINDOW
+            log("Engineering unlocked")
+            return {"expires_in": ENGINEERING_WINDOW}
         if scope != "developer":
             raise BadRequest("unknown scope")
         if password != DEV_PASSWORD:
             log("Failed developer unlock", "warn")
             raise Forbidden("Incorrect password")
         log("Developer screen unlocked")
+        return {}
+
+    # ---- engineering (Master only, behind the engineering code)
+    if path == "/api/engineering/lock":
+        state["engineering_until"] = 0
+        return {}
+    if path == "/api/engineering/param":
+        require_engineering()
+        param = ENGINEERING_BY_ID.get(need(body, "param", "str"))
+        if not param:
+            raise BadRequest("unknown parameter")
+        value = engineering_value(param, body)
+        if param["scope"] == "console":
+            c = find_device(need(body, "console", "str"))
+            if not c or c["kind"] != "console":
+                raise BadRequest("no such console")
+            c["engineering"][param["id"]] = value
+            log("Engineering: %s on %s set to %r" % (param["id"], c["id"], value))
+        else:
+            state["engineering_site"][param["id"]] = value
+            log("Engineering: %s set to %r for the site" % (param["id"], value))
+        mark_sync()
+        return {}
+    if path == "/api/engineering/defaults":
+        require_engineering()
+        if "console" in body:
+            c = find_device(need(body, "console", "str"))
+            if not c or c["kind"] != "console":
+                raise BadRequest("no such console")
+            c["engineering"] = engineering_defaults("console")
+            log("Engineering: %s restored to defaults" % c["id"])
+        else:
+            state["engineering_site"] = engineering_defaults("site")
+            log("Engineering: site values restored to defaults")
+        mark_sync()
         return {}
     if path == "/api/app-log":
         entries = need(body, "entries", "list")
@@ -542,15 +679,12 @@ def dispatch(path, body):
             raise BadRequest("no such console")
         out = need(body, "default_output", "str") if "default_output" in body else None
         vol = need_pct(body, "default_volume") if "default_volume" in body else None
-        nc = need(body, "noise_cancellation", "bool") if "noise_cancellation" in body else None
         if out is not None and out not in [o["id"] for o in c["outputs"]]:
             raise BadRequest("That output isn't connected to this console")
         if out is not None:
             c["default_output"] = out
         if vol is not None:
             c["default_volume"] = vol
-        if nc is not None:
-            c["noise_cancellation"] = nc
         mark_sync()
         return {}
     if path == "/api/settings/site":
@@ -609,8 +743,9 @@ def dispatch(path, body):
         require_settings()
         backup["snapshot"] = {
             "lanes": [(l["id"], l["number"], l["color"]) for l in lanes()],
-            "consoles": [(c["id"], c["default_output"], c["default_volume"], c["noise_cancellation"])
-                         for c in consoles()],
+            "consoles": [(c["id"], c["default_output"], c["default_volume"],
+                          dict(c["engineering"])) for c in consoles()],
+            "engineering_site": dict(state["engineering_site"]),
             "users": copy.deepcopy(users),
             "site": (state["login_required"], state["autolock_minutes"]),
         }
@@ -626,10 +761,12 @@ def dispatch(path, body):
             l = find_device(lid)
             if l:
                 l["number"], l["color"] = number, color
-        for cid, out, vol, nc in snap["consoles"]:
+        for cid, out, vol, eng in snap["consoles"]:
             c = find_device(cid)
             if c:
-                c["default_output"], c["default_volume"], c["noise_cancellation"] = out, vol, nc
+                c["default_output"], c["default_volume"] = out, vol
+                c["engineering"] = dict(eng)
+        state["engineering_site"] = dict(snap["engineering_site"])
         users[:] = copy.deepcopy(snap["users"])
         state["login_required"], state["autolock_minutes"] = snap["site"]
         log("Configuration restored")
@@ -817,6 +954,12 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
                 except ApiError as exc:
                     return self.send_json({"error": exc.text}, status=exc.status)
                 return self.send_json(settings_payload())
+            if path == "/api/engineering":
+                try:
+                    require_engineering()
+                except ApiError as exc:
+                    return self.send_json({"error": exc.text}, status=exc.status)
+                return self.send_json(engineering_payload())
             if path == "/api/app-log":
                 return self.send_json({"entries": list(app_log)})
             if path == "/api/help":
@@ -904,8 +1047,8 @@ def main():
         len(lanes()), len(consoles()), me()["role"],
         ", login required" if ARGS.login_required else "",
         ", demo ringing on" if ARGS.demo else ""))
-    print("  developer password %s; users: Alex Teller 1111, Sam Tech 2222, "
-          "Pat Admin 3333, Jo Owner 4444" % DEV_PASSWORD)
+    print("  developer password %s; engineering code %s; users: Alex Teller 1111, "
+          "Sam Tech 2222, Pat Admin 3333, Jo Owner 4444" % (DEV_PASSWORD, ENGINEERING_CODE))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

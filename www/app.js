@@ -141,6 +141,7 @@ var TIMERS = {
   settingsIdleMs:        10 * 60 * 1000,   /* open: 5-20 min */
   troubleshootingIdleMs: 10 * 60 * 1000,   /* open: 5-20 min */
   developerIdleMs:        3 * 60 * 1000,   /* open: 2-5 min */
+  engineeringIdleMs:     10 * 60 * 1000,   /* open; the backend unlock lapses too */
   longPressMs:            2000,            /* hidden Developer entry */
   pollMs:                 1000,
   requestTimeoutMs:       3000,
@@ -312,7 +313,7 @@ document.addEventListener("alpine:init", function () {
       nowS: Date.now() / 1000,
 
       /* ---- local UI state ---- */
-      screen: "main",              /* main | settings | troubleshooting | help */
+      screen: "main",              /* main | settings | troubleshooting | help | engineering */
       pendingLane: "",             /* a tap in flight */
       notice: "",
       noticeUntil: 0,
@@ -321,6 +322,10 @@ document.addEventListener("alpine:init", function () {
       restarting: false,
 
       dev: { unlocked: false, mode: null, returnTo: "troubleshooting", log: [] },
+
+      /* Engineering: code-locked fine audio tuning, Master only. `data` is
+         GET /api/engineering; `target` is "site" or a console id. */
+      eng: { unlocked: false, data: null, target: "" },
       help: { docs: [], doc: null, page: 0 },
       login: { username: "", valid: false, pin: "", error: "", checking: false },
       confirmBox: { open: false, title: "", body: "", okLabel: "", danger: false, action: null },
@@ -380,6 +385,7 @@ document.addEventListener("alpine:init", function () {
         if (this.call) return "call";
         if (this.dev.unlocked) return "developer";
         if (this.locked) return "locked";
+        if (this.screen === "engineering" && !this.eng.unlocked) return "troubleshooting";
         return this.screen;
       },
 
@@ -446,8 +452,7 @@ document.addEventListener("alpine:init", function () {
           { id: "consoles", label: "Consoles" }
         ];
         if (this.can("manage_users")) tabs.push({ id: "users", label: "Users" });
-        tabs.push({ id: "site", label: "Site" }, { id: "audio", label: "Audio" },
-                  { id: "backup", label: "Backup" });
+        tabs.push({ id: "site", label: "Site" }, { id: "backup", label: "Backup" });
         if (this.features.customer_branding) tabs.push({ id: "branding", label: "Branding" });
         return tabs;
       },
@@ -512,6 +517,9 @@ document.addEventListener("alpine:init", function () {
         }
         if (view === "developer" && idle > TIMERS.developerIdleMs) {
           this.exitDeveloper();
+        }
+        if (view === "engineering" && idle > TIMERS.engineeringIdleMs) {
+          this.exitEngineering("Engineering locked after 10 minutes without activity");
         }
 
         /* Auto-lock. Suppressed by an active call: a long quiet call must not
@@ -930,6 +938,136 @@ document.addEventListener("alpine:init", function () {
         var back = this.dev.returnTo === "troubleshooting" ? "troubleshooting" : "main";
         this.dev = { unlocked: false, mode: null, returnTo: "troubleshooting", log: [] };
         this.screen = back;
+      },
+
+      /* ================= engineering (Master only, code-locked) ================= */
+
+      /* The code is checked by the backend, which keeps the unlock alive
+         only while engineering requests keep coming (API.md, Engineering). */
+      enterEngineering: function () {
+        var self = this;
+        this.promptKeyboard({
+          mode: "number", label: "Engineering code", secret: true, max: 12,
+          commit: function (value) {
+            self.request("/api/auth", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ scope: "engineering", password: value })
+            }).then(function () {
+              self.eng = { unlocked: true, data: null, target: self.consoleInfo.id || "site" };
+              self.screen = "engineering";
+              self.lastActivity = Date.now();
+              self.loadEngineering();
+            }).catch(function (e) { self.say(e.message || "Incorrect engineering code"); });
+          }
+        });
+      },
+
+      loadEngineering: function () {
+        var self = this;
+        return this.request("/api/engineering").then(function (res) {
+          self.eng.data = res;
+          var ids = (res.consoles || []).map(function (c) { return c.id; });
+          if (self.eng.target !== "site" && ids.indexOf(self.eng.target) === -1) {
+            self.eng.target = ids[0] || "site";
+          }
+        }).catch(function (e) {
+          self.exitEngineering(e.status === 403 ? e.message : "Couldn't load engineering settings");
+        });
+      },
+
+      exitEngineering: function (notice) {
+        var wasOpen = this.eng.unlocked;
+        this.eng = { unlocked: false, data: null, target: "" };
+        if (this.screen === "engineering") this.screen = "troubleshooting";
+        if (wasOpen) this.post("/api/engineering/lock", {}).catch(function () {});
+        if (notice) this.say(notice);
+      },
+
+      get engTargets() {
+        var me = this.consoleInfo.id;
+        var list = [{ id: "site", label: "Whole site", sub: "Every console" }];
+        ((this.eng.data && this.eng.data.consoles) || []).forEach(function (c) {
+          var notes = [];
+          if (c.role === "master") notes.push("Master");
+          if (c.id === me) notes.push("this console");
+          list.push({ id: c.id, label: "Console " + c.id.replace(/^\D+/, ""), sub: notes.join(" · ") });
+        });
+        return list;
+      },
+
+      get engTargetLabel() {
+        var id = this.eng.target;
+        var t = this.engTargets.find(function (x) { return x.id === id; });
+        return t ? t.label : "";
+      },
+
+      /* Parameters that apply to the selected target, by group. */
+      engParams: function (groupId) {
+        var wanted = this.eng.target === "site" ? "site" : "console";
+        return ((this.eng.data && this.eng.data.params) || []).filter(function (p) {
+          return p.group === groupId && p.scope === wanted;
+        });
+      },
+
+      get engGroups() {
+        var self = this;
+        return ((this.eng.data && this.eng.data.groups) || []).filter(function (g) {
+          return self.engParams(g.id).length > 0;
+        });
+      },
+
+      get engInfo() {
+        return (this.eng.data && this.eng.data.info && this.eng.data.info[this.eng.target]) || [];
+      },
+
+      engValue: function (param) {
+        var key = param.scope === "site" ? "site" : this.eng.target;
+        var values = (this.eng.data && this.eng.data.values && this.eng.data.values[key]) || {};
+        return values[param.id];
+      },
+
+      engFormat: function (param, value) {
+        if (param.type === "bool") return value ? "On" : "Off";
+        if (param.type === "enum") {
+          var o = (param.options || []).find(function (x) { return x.id === value; });
+          return o ? o.label : String(value);
+        }
+        return value + (param.unit ? " " + param.unit : "");
+      },
+
+      /* Optimistic, then reconciled with what the backend reports: a refused
+         value comes back as the previous one and the reason is shown. */
+      setEng: function (param, value) {
+        var self = this;
+        var key = param.scope === "site" ? "site" : this.eng.target;
+        if (this.eng.data && this.eng.data.values[key]) this.eng.data.values[key][param.id] = value;
+        var body = { param: param.id, value: value };
+        if (param.scope === "console") body.console = this.eng.target;
+        this.post("/api/engineering/param", body)
+          .catch(function () {})
+          .then(function () { if (self.eng.unlocked) self.loadEngineering(); });
+      },
+
+      nudgeEng: function (param, direction) {
+        var next = this.engValue(param) + direction * param.step;
+        if (next < param.min || next > param.max) return;
+        this.setEng(param, next);
+      },
+
+      restoreEngDefaults: function () {
+        var self = this;
+        var target = this.eng.target;
+        this.confirm({
+          title: "Restore defaults for " + this.engTargetLabel + "?",
+          body: "Every engineering value " + (target === "site" ? "for the whole site" : "on this console") +
+                " goes back to its default.",
+          okLabel: "Restore defaults", danger: true,
+          action: function () {
+            self.post("/api/engineering/defaults", target === "site" ? {} : { console: target })
+              .catch(function () {})
+              .then(function () { if (self.eng.unlocked) self.loadEngineering(); });
+          }
+        });
       },
 
       /* ================= settings (Master only) ================= */

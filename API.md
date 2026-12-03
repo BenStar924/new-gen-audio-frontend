@@ -69,6 +69,7 @@ rules:
 | `chain_diagram` | **master** | any logged-in user |
 | `restart_lane_audio` | **master** | technician, admin, owner |
 | Developer screen | any | **password only**, whoever is logged in |
+| Engineering screen | **master** | **engineering code only**, whoever is logged in |
 
 A call answered without a PIN (see `answer_without_pin`) gets **no**
 capabilities. The only controls it gets are Hang Up and volume.
@@ -196,7 +197,7 @@ for a call answered without a PIN.
 
 | Endpoint | Body | Notes |
 | --- | --- | --- |
-| `POST /api/auth` | `{"scope": "developer", "password": "..."}` | `403` for the wrong password. **Always** required, whoever is logged in |
+| `POST /api/auth` | `{"scope": "developer", "password": "..."}` | `403` for the wrong password. **Always** required, whoever is logged in. Scope `engineering` is described under Engineering |
 | `POST /api/app-log` | `{"entries": [{t, level, message, source, line, column, stack}]}` | The UI sends its own uncaught errors, unhandled promise rejections, and `console.error`/`console.warn` output here, in batches. Append them to the application log file |
 | `GET /api/app-log` | | `{"entries": [...]}`, oldest first, capped at the most recent 500. The Developer screen polls this for its live viewer |
 
@@ -212,12 +213,10 @@ the `settings` capability (`manage_users` for the user endpoints).
   "lanes":    [ { "id": "lane-1", "number": 1, "color": "red" } ],
   "consoles": [ { "id": "console-1", "position": 0, "role": "master",
                   "outputs": [ { "id": "speaker", "name": "Built-in speaker" } ],
-                  "default_output": "speaker", "default_volume": 60,
-                  "noise_cancellation": true } ],
+                  "default_output": "speaker", "default_volume": 60 } ],
   "site":     { "login_required": false, "autolock_minutes": 150, "pin_length": 4 },
   "users":    [ { "name": "Hamilton Audio", "role": "owner", "builtin": true } ],
-  "lane_colors": [ "red", "orange", "..." ],
-  "tier1":    []
+  "lane_colors": [ "red", "orange", "..." ]
 }
 ```
 
@@ -226,23 +225,86 @@ the `settings` capability (`manage_users` for the user endpoints).
 | Endpoint | Body | Notes |
 | --- | --- | --- |
 | `POST /api/settings/lane` | `{"lane", "number"?, "color"?}` | `number` must be 1–16 and not used by another lane, and `color` must be a lane-color id; otherwise `400`. `409` when `service_panel` is on |
-| `POST /api/settings/console` | `{"console", "default_output"?, "default_volume"?, "noise_cancellation"?}` | Per-console defaults, set centrally. `default_output` must be one of that console's `outputs` |
+| `POST /api/settings/console` | `{"console", "default_output"?, "default_volume"?}` | Per-console defaults, set centrally. `default_output` must be one of that console's `outputs`. Noise cancellation and other audio tuning are on the Engineering screen, not here |
 | `POST /api/settings/site` | `{"login_required"?, "autolock_minutes"?}` | Auto-lock takes 15–480 minutes. Turning login off signs the console in as Hamilton Audio |
 | `POST /api/users` | `{"name", "pin", "role"}` | Creates a user. The name must be unique (case-insensitive), the PIN exactly 4 digits, and the role one of `user`, `technician`, `admin`, `owner`. `409` if the name already exists |
 | `POST /api/users/update` | `{"name", "role"?, "pin"?}` | Changes a role (`disabled` included) or resets a PIN. The built-in user can't be changed (`409`). Nothing is ever deleted |
-| `POST /api/config/save` | `{}` | Backs up **everything**: lanes, per-console values, users, and Tier 1 audio. Answers `{"ok": true, "file": "..."}`. **Transport (open)**; A2B SPI is one candidate |
+| `POST /api/config/save` | `{}` | Backs up **everything**: lanes, per-console values, users, and every engineering value. Answers `{"ok": true, "file": "..."}`. **Transport (open)**; A2B SPI is one candidate |
 | `POST /api/config/restore` | `{}` | `409` if there's no backup to restore |
 
 After any settings change, report the propagation in `status.sync` until every
 console has acknowledged it.
 
-**Tier 1 audio parameters** are **(open)**: they're owned by the audio team and
-not yet specified. `tier1` stays an empty list until they are.
-
 ### Customer branding (later version)
 
 `POST /api/brand` and `POST /api/title` keep their v1 behaviour for when
 `features.customer_branding` is turned on. v1 ships Hamilton branding only.
+
+## Engineering (Master only, behind the engineering code)
+
+Fine audio tuning that tellers and site admins shouldn't change: noise
+cancellation, echo cancellation, gains, limits, and chip settings. It is a
+separate screen, reached from Troubleshooting on the Master Console, and
+opened only with the **engineering code**, whoever is logged in. (The design
+document places Tier 1 audio parameters in Settings; they are here instead,
+so that only engineers can change them.)
+
+**The parameters are data, not code.** The backend sends the list and the UI
+draws a control for each one, so the audio team can add, remove or re-range a
+parameter without a UI release. Their list is **(open)**; the reference
+backend ships placeholders.
+
+**Unlocking:**
+- `POST /api/auth` with `{"scope": "engineering", "password": "<code>"}`
+  answers `{"ok": true, "expires_in": 600}`.
+- It answers `403` for a wrong code, or on an Operator console.
+- The unlock lasts `expires_in` seconds and every engineering request
+  restarts that window.
+- Every other engineering endpoint answers `403` once it has lapsed. The UI
+  then returns to Troubleshooting.
+
+`GET /api/engineering`:
+
+```json
+{
+  "expires_in": 587,
+  "groups":   [ { "id": "processing", "label": "Voice processing" } ],
+  "params":   [
+    { "id": "noise_cancellation", "group": "processing", "scope": "console",
+      "type": "bool", "label": "Noise cancellation", "default": true,
+      "help": "Removes steady background noise from the lane microphone." },
+    { "id": "mic_gain", "group": "levels", "scope": "console", "type": "int",
+      "label": "Microphone gain", "default": 0,
+      "min": -12, "max": 12, "step": 1, "unit": "dB", "help": "..." },
+    { "id": "beam_mode", "group": "chip", "scope": "console", "type": "enum",
+      "label": "Microphone beam", "default": "adaptive",
+      "options": [ { "id": "fixed", "label": "Fixed" },
+                   { "id": "adaptive", "label": "Adaptive" } ], "help": "..." }
+  ],
+  "consoles": [ { "id": "console-1", "role": "master", "position": 0 } ],
+  "values":   { "site": { "ring_volume": 70 },
+                "console-1": { "noise_cancellation": true, "mic_gain": 0 } },
+  "info":     { "console-1": [ { "label": "Chip firmware", "value": "..." } ] }
+}
+```
+
+The fields:
+- **`params[].type`** is one of:
+  - `bool`, which the UI draws as On/Off;
+  - `int`, which takes `min`, `max`, `step` and an optional `unit`, drawn as a stepper;
+  - `enum`, which takes `options`, drawn as a segmented choice.
+- **`params[].scope`** is `console` (one value per console) or `site` (one
+  value for the whole site).
+- **`values`** holds the current values: `site` for site-scoped parameters,
+  and a key per console id for console-scoped ones.
+- **`info`** holds read-only facts per console, such as chip, firmware and
+  link details, shown as a list.
+
+| Endpoint | Body | Notes |
+| --- | --- | --- |
+| `POST /api/engineering/param` | `{"param", "value", "console"?}` | Sets one value. `console` is required for a console-scoped parameter. `400` for an unknown parameter or console, the wrong type, an `int` out of range or off its `step`, or an `enum` value that isn't an option. **Reject, never clamp.** Report propagation in `status.sync` |
+| `POST /api/engineering/defaults` | `{"console"?}` | Puts that console's parameters back to their defaults, or the site's without `console` |
+| `POST /api/engineering/lock` | `{}` | Ends the unlock. The UI sends it on leaving the screen |
 
 ## Lane colors **(open)**
 
@@ -261,6 +323,7 @@ pneumatic LED color list**, which hasn't been supplied yet:
 | Settings idle | 10 min **(open, 5–20)** | UI; returns to Main |
 | Troubleshooting idle | 10 min **(open, 5–20)** | UI; returns to Main |
 | Developer idle | 3 min **(open, 2–5)** | UI; closes the Developer screen. It must also be aware of running processes once a terminal exists |
+| Engineering idle | 10 min **(open)** | UI and backend both: the UI leaves after 10 min without a touch, and the backend's unlock (`expires_in`) lapses after 10 min without an engineering request |
 | Screensaver | 5 min, fixed | UI. It clears on a touch or an incoming ring, and never appears during a call |
 | Nightly restart | about 8–10 h **(open)** | Backend. It doubles as the nightly settings resync |
 
