@@ -52,6 +52,11 @@
     } catch (e) { /* nowhere to report it */ }
   }
 
+  /* For the app's own notes, such as tap timings (level "info"). */
+  window.HUBS_LOG = function (level, message) {
+    push({ level: level, message: message, source: "", line: 0, column: 0, stack: "" });
+  };
+
   window.addEventListener("error", function (e) {
     push({ level: "error", message: String(e.message || "Error"), source: e.filename || "",
            line: e.lineno || 0, column: e.colno || 0, stack: (e.error && e.error.stack) || "" });
@@ -77,6 +82,42 @@
     };
   });
 })();
+
+/* ---------- tap timing ----------
+ *
+ * Every tap that changes the screen is timed in three parts, on the device
+ * itself, and written to the application log (Developer screen, or
+ * GET /api/app-log):
+ *   finger  touch down to touch up, as the touchscreen reports it
+ *   app     touch up to the new screen being chosen
+ *   draw    from then until the new screen has been painted
+ * Registered before the input guard, so a tap the guard drops is logged as
+ * ignored rather than missing. */
+var TAP = { down: 0, up: 0, label: "" };
+
+window.addEventListener("pointerdown", function (event) {
+  var el = event.target && event.target.closest && event.target.closest("button,[data-lane]");
+  TAP.down = performance.now(); TAP.up = 0;
+  TAP.label = el ? (el.getAttribute("aria-label") || el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 24) : "screen";
+}, { capture: true, passive: true });
+window.addEventListener("pointerup", function () { TAP.up = performance.now(); },
+                        { capture: true, passive: true });
+
+function traceScreenChange(from, to) {
+  var chosen = performance.now();
+  if (!TAP.up || chosen - TAP.up > 3000) return;      /* not caused by a tap */
+  var tap = { label: TAP.label, finger: TAP.up - TAP.down, app: chosen - TAP.up };
+  TAP.up = 0;
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      var draw = performance.now() - chosen;
+      var line = "tap " + (tap.label || "?") + " (" + from + " -> " + to + "): finger " +
+                 Math.round(tap.finger) + " ms, app " + Math.round(tap.app) + " ms, draw " +
+                 Math.round(draw) + " ms, total " + Math.round(tap.finger + tap.app + draw) + " ms";
+      if (window.HUBS_LOG) window.HUBS_LOG("info", line);
+    });
+  });
+}
 
 /* ---------- fit to the panel ----------
  *
@@ -547,6 +588,7 @@ document.addEventListener("alpine:init", function () {
       init: function () {
         var self = this;
         this.$watch("view", function (now, before) {
+          traceScreenChange(before, now);
           guardInput(before === "call" ? TIMERS.callEndGuardMs : TIMERS.screenChangeGuardMs);
           if (before === "call") self.hangingUp = false;
         });
@@ -1502,12 +1544,14 @@ function inputGuarded(event) {
   return blocked;
 }
 
+/* Passive: the browser never waits on this before handling a touch. Taps
+   are bound to pointer events, so stopping the event is enough. */
 ["pointerdown", "pointerup", "touchstart", "touchend", "click"].forEach(function (name) {
   window.addEventListener(name, function (event) {
     if (!inputGuarded(event)) return;
+    if (event.type === "pointerup") TAP.up = 0;          /* not a tap that did anything */
     event.stopImmediatePropagation();
-    if (event.cancelable) event.preventDefault();
-  }, { capture: true, passive: false });
+  }, { capture: true, passive: true });
 });
 
 /* Shown for at least PRESS_MIN_MS, so a quick tap on the touchscreen still
