@@ -160,6 +160,13 @@ Q=""
 # Cog caches aggressively: start clean so an updated UI always shows.
 rm -rf "\$HOME/.cache/cog" "\$HOME/.cache/wpe" "\$HOME/.cache/wpe-"* "\$HOME/.local/share/cog"
 # -s lets Ctrl+Alt+F2 switch to a login prompt (Ctrl+Alt+F7 back).
+# WebKit's process sandbox (bubblewrap) refuses to start from a system
+# service ("bwrap: Unexpected capabilities but not setuid") and the browser
+# exits, so it is off for the kiosk. The sandbox guards against untrusted
+# web pages; the kiosk only ever loads the console's own pages from this Pi.
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+# For the log: the capabilities this process holds (all zero is normal).
+grep '^Cap' /proc/self/status | tr '\n' ' '; echo
 exec $CAGE -s -- $COG "\$URL"
 EOF
     chmod 0755 "$LIB/kiosk-run"
@@ -178,7 +185,7 @@ case "${1:-}" in
     on)      $SUDO systemctl enable --now hubs-backend hubs-kiosk
              echo "UI on, and starts at boot" ;;
     status)  systemctl --no-pager --lines=5 status hubs-backend hubs-kiosk ;;
-    log)     journalctl --no-pager -n 40 -u hubs-backend -u hubs-kiosk ;;
+    log)     $SUDO journalctl -b --no-pager -n 60 -u hubs-backend -u hubs-kiosk ;;
     *)       echo "usage: kiosk stop|start|restart|off|on|status|log" ; exit 1 ;;
 esac
 EOF
@@ -231,6 +238,10 @@ EOF
 # deploy/autostart.sh.
 [Unit]
 Description=HUBS Audio kiosk (cage + cog on tty7)
+# If it keeps failing, stop retrying after 5 tries in 2 minutes and leave the
+# login prompt on screen (see why with: kiosk log).
+StartLimitIntervalSec=120
+StartLimitBurst=5
 # An empty file named no-kiosk on the SD card's boot partition skips the UI.
 ConditionPathExists=!$BOOT/no-kiosk
 Wants=hubs-backend.service dbus.socket systemd-logind.service
