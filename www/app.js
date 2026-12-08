@@ -169,7 +169,13 @@ var TIMERS = {
   longPressMs:            2000,            /* hidden Developer entry */
   pollMs:                 1000,
   requestTimeoutMs:       3000,
-  noticeMs:               4000
+  noticeMs:               4000,
+  /* Taps are ignored for a moment after the screen changes, so taps meant
+     for the old screen can't land on the new one: after a call ends the
+     lane keys appear where Hang up was, and a second tap on Hang up would
+     otherwise call a lane. */
+  callEndGuardMs:         1500,
+  screenChangeGuardMs:     500
 };
 
 /* The provisional capability matrix. The design doc defers the full
@@ -345,6 +351,8 @@ document.addEventListener("alpine:init", function () {
       /* ---- local UI state ---- */
       screen: "main",              /* main | settings | troubleshooting | help | engineering */
       pendingLane: "",             /* a tap in flight */
+      hangingUp: false,            /* a hang-up in flight */
+      hangUpTimer: null,
       notice: "",
       noticeUntil: 0,
       lastActivity: Date.now(),
@@ -535,6 +543,10 @@ document.addEventListener("alpine:init", function () {
 
       init: function () {
         var self = this;
+        this.$watch("view", function (now, before) {
+          guardInput(before === "call" ? TIMERS.callEndGuardMs : TIMERS.screenChangeGuardMs);
+          if (before === "call") self.hangingUp = false;
+        });
         /* Alpine is up: the in-page loading screen takes over from the
            static one painted before any script ran (html.booting). */
         document.documentElement.classList.remove("booting");
@@ -670,6 +682,7 @@ document.addEventListener("alpine:init", function () {
         this.applyTheme(this.features.customer_branding ? (this.branding.theme || {}) : {});
 
         if (this.pendingLane && (this.call || !this.pendingLaneAlive())) this.pendingLane = "";
+        if (this.hangingUp && !this.call) this.hangingUp = false;
       },
 
       pendingLaneAlive: function () {
@@ -762,9 +775,17 @@ document.addEventListener("alpine:init", function () {
 
       /* ================= active call ================= */
 
+      /* One hang-up at a time: the button shows "Ending…" and ignores taps
+         until the call is gone (or the request fails or times out). */
       hangUp: function () {
         var self = this;
-        this.post("/api/call/hangup", {}).then(function () { self.poll(); }).catch(function () {});
+        if (this.hangingUp) return;
+        this.hangingUp = true;
+        clearTimeout(this.hangUpTimer);
+        this.hangUpTimer = setTimeout(function () { self.hangingUp = false; }, TIMERS.requestTimeoutMs + 2000);
+        this.post("/api/call/hangup", {})
+          .then(function () { self.poll(); })
+          .catch(function () { self.hangingUp = false; });
       },
 
       holdCall: function () {
@@ -1420,6 +1441,34 @@ document.addEventListener("alpine:init", function () {
  * :active, which sticks on some touch panels when a press is cancelled
  * mid-gesture. Taps bind to pointerup in the markup (click is unreliable under
  * WPE), with Alpine's .throttle modifier as the duplicate-event guard. */
+/* The input guard (see TIMERS.callEndGuardMs). Every touch and click is
+   checked here first, in the capture phase, before any button sees it. A
+   press that began while input was guarded stays ignored through its
+   release, even if the guard has run out by then. */
+var inputGuardUntil = 0;
+var guardedPresses = {};
+
+function guardInput(ms) {
+  inputGuardUntil = Math.max(inputGuardUntil, Date.now() + ms);
+}
+
+function inputGuarded(event) {
+  var id = event.type.indexOf("touch") === 0 ? "touch" : "pointer" + event.pointerId;
+  var starts = event.type === "pointerdown" || event.type === "touchstart";
+  var blocked = Date.now() < inputGuardUntil || (!starts && guardedPresses[id]);
+  if (starts) guardedPresses[id] = blocked;
+  else if (event.type !== "click") delete guardedPresses[id];
+  return blocked;
+}
+
+["pointerdown", "pointerup", "touchstart", "touchend", "click"].forEach(function (name) {
+  window.addEventListener(name, function (event) {
+    if (!inputGuarded(event)) return;
+    event.stopImmediatePropagation();
+    if (event.cancelable) event.preventDefault();
+  }, { capture: true, passive: false });
+});
+
 /* Shown for at least PRESS_MIN_MS, so a quick tap on the touchscreen still
    visibly greys the button. touchstart as well as pointerdown: on some WPE
    builds the pointer events for a touch arrive late. */
