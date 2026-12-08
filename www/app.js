@@ -352,6 +352,9 @@ document.addEventListener("alpine:init", function () {
       screen: "main",              /* main | settings | troubleshooting | help | engineering */
       pendingLane: "",             /* a tap in flight */
       hangingUp: false,            /* a hang-up in flight */
+      statusEpoch: 0,              /* bumped by each optimistic change */
+      actionsInFlight: 0,          /* optimistic changes awaiting the backend */
+      settingsFetched: false,
       hangUpTimer: null,
       notice: "",
       noticeUntil: 0,
@@ -639,11 +642,31 @@ document.addEventListener("alpine:init", function () {
         this.noticeUntil = Date.now() + TIMERS.noticeMs;
       },
 
+      /* A status reply is dropped while an optimistic change is waiting for
+         the backend, or if one was made after the reply was requested: it
+         describes the moment before the tap, and applying it would flick the
+         screen back for a second. */
       poll: function () {
         var self = this;
+        var epoch = this.statusEpoch;
         this.request("/api/status")
-          .then(function (data) { self.connected = true; self.applyStatus(data); })
+          .then(function (data) {
+            self.connected = true;
+            if (epoch === self.statusEpoch && !self.actionsInFlight) self.applyStatus(data);
+          })
           .catch(function () { self.connected = false; });
+      },
+
+      /* Show the result of a tap at once, then send it. When the request
+         settles, a fresh status reply confirms the change or puts it right. */
+      optimistic: function (change, request) {
+        var self = this;
+        this.statusEpoch++;
+        this.actionsInFlight++;
+        change.call(this);
+        function settle() { self.actionsInFlight--; self.poll(); }
+        return request.then(function (res) { settle(); return res; },
+                            function (err) { settle(); throw err; });
       },
 
       applyStatus: function (data) {
@@ -683,6 +706,10 @@ document.addEventListener("alpine:init", function () {
 
         if (this.pendingLane && (this.call || !this.pendingLaneAlive())) this.pendingLane = "";
         if (this.hangingUp && !this.call) this.hangingUp = false;
+        if (!this.settingsFetched && this.can("settings")) {
+          this.settingsFetched = true;
+          this.loadSettings(true);
+        }
       },
 
       pendingLaneAlive: function () {
@@ -761,9 +788,18 @@ document.addEventListener("alpine:init", function () {
         if (st === "active" || this.pendingLane) return;
         this.pendingLane = lane.id;
         this.pendingAt = Date.now();
-        this.post("/api/call", { lane: lane.id })
-          .then(function () { self.poll(); })
-          .catch(function () { self.pendingLane = ""; });
+        /* Open the call screen now, with the values the backend says the
+           next call starts with, when the tap is one it will accept. */
+        var next = this.consoleInfo && this.consoleInfo.next_call;
+        var mayAnswer = !this.locked || (st === "ringing" && this.features.answer_without_pin);
+        var send = function () { return self.post("/api/call", { lane: lane.id }); };
+        var done = next && mayAnswer && !this.call
+          ? this.optimistic(function () {
+              this.call = { lane: lane.id, since: this.nowS, mic_muted: false,
+                            volume: next.volume, output: next.output, restricted: this.locked };
+            }, send())
+          : send().then(function () { self.poll(); });
+        done.catch(function () { self.pendingLane = ""; });
       },
 
       elapsed: function (since) {
@@ -783,8 +819,8 @@ document.addEventListener("alpine:init", function () {
         this.hangingUp = true;
         clearTimeout(this.hangUpTimer);
         this.hangUpTimer = setTimeout(function () { self.hangingUp = false; }, TIMERS.requestTimeoutMs + 2000);
-        this.post("/api/call/hangup", {})
-          .then(function () { self.poll(); })
+        /* Back to the lanes at once; the input guard covers the change. */
+        this.optimistic(function () { this.call = null; }, this.post("/api/call/hangup", {}))
           .catch(function () { self.hangingUp = false; });
       },
 
@@ -1164,16 +1200,21 @@ document.addEventListener("alpine:init", function () {
 
       /* ================= settings (Master only) ================= */
 
-      loadSettings: function () {
+      /* quiet: a background fetch (at start-up, so Settings opens with its
+         data already there); a failure is left for the next open to report. */
+      loadSettings: function (quiet) {
         var self = this;
-        this.settingsResult = "";
+        if (!quiet) this.settingsResult = "";
         this.request("/api/settings").then(function (res) {
           self.settings = res;
           if (!self.settingsConsole && res.consoles && res.consoles.length) {
             self.settingsConsole = res.consoles[0].id;
           }
           if (self.settingsTab === "users" && !self.can("manage_users")) self.settingsTab = "lanes";
-        }).catch(function (e) { self.say(e.message); self.screen = "main"; });
+        }).catch(function (e) {
+          if (quiet) return;
+          self.say(e.message); self.screen = "main";
+        });
       },
 
       saveSetting: function (path, body, done) {

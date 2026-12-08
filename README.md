@@ -272,6 +272,13 @@ after any other change. A press that starts inside that window stays
 ignored through its release. Hang up also takes one tap only: it shows
 "Ending…" until the call is gone.
 
+**Calls open and close at the tap.** Tapping a lane opens the call screen at
+once, with the volume and output the backend reports in
+`console.next_call`, and Hang up returns to the lanes at once; the request
+goes to the backend in the background. Status replies are held back until it
+answers, and if it refuses, the screen goes back with its message. Settings
+are fetched once at start-up, so the first open has its data ready.
+
 **Every UI timer is in one place**: `TIMERS` in `app.js`.
 
 ## Theming

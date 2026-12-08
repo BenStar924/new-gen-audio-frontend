@@ -84,7 +84,8 @@ the handler.
   "api": 2,
   "now": 1790000000.25,
   "console": { "id": "console-1", "role": "master",
-               "i2c": true, "a2b": true, "master_link": true },
+               "i2c": true, "a2b": true, "master_link": true,
+               "next_call": { "volume": 60, "output": "speaker" } },
   "devices": [
     { "id": "console-1", "kind": "console", "position": 0, "role": "master",
       "health": "ok", "codes": [] },
@@ -109,7 +110,7 @@ the handler.
 | --- | --- |
 | `api` | Contract version: **2**. The UI shows a warning on screen if it differs |
 | `now` | Backend clock, in Unix seconds. The Master Controller pushes its time to every console. The UI uses this for call timers and the clock, so the browser's clock doesn't matter |
-| `console` | **This** console: its `id`, its `role` (`master` or `operator`), and three heartbeats. `i2c` is the link to the onboard audio chip; `a2b` is the link to the daisy chain; `master_link` is the link to the Master Console (always true on the Master itself) |
+| `console` | **This** console: its `id`, its `role` (`master` or `operator`), and three heartbeats. `i2c` is the link to the onboard audio chip; `a2b` is the link to the daisy chain; `master_link` is the link to the Master Console (always true on the Master itself). `next_call` is the `volume` and `output` the next call on this console will start with (see call carry-over): the UI opens the call screen the moment a lane is tapped, with these values, before `POST /api/call` returns |
 | `devices` | **The single device-status source.** Every lane and console at the site, in A2B chain order (`position`). Up to **16 devices** in total, lanes and consoles combined. The lane grid, the chain diagram, the status light, and this console's own error list are all drawn from this one array |
 | `devices[].health` | `ok`, `warning`, or `error`. A lane in `error` is greyed out and can't be tapped; a lane in `warning` still works |
 | `devices[].codes` | Active codes: `[{ "code": "A2B-DOWNSTREAM", "severity": "error", "text": "No signal from the next device" }]` |

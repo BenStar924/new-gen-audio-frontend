@@ -240,6 +240,13 @@ def check_status(b, r):
     if ok and c["role"] == "master":
         r.check("master_link is true on the Master Console itself", c["master_link"] is True,
                 "got %r" % c["master_link"])
+    if ok:
+        nc = c.get("next_call")
+        r.check("console.next_call is {volume: 0-100, output: an output id}",
+                isinstance(nc, dict) and is_num(nc.get("volume")) and 0 <= nc["volume"] <= 100
+                and is_str(nc.get("output"))
+                and nc["output"] in [o.get("id") for o in (s.get("outputs") or [])],
+                "got %r" % nc)
 
     # ---- devices
     devices = s.get("devices")
@@ -594,9 +601,13 @@ def check_calls(b, r):
         # Volume and output carry over to the next call, on any lane.
         next_lane = next((l for l in lanes_of(s) if l["id"] != lane["id"] and l.get("health") != "error"
                           and (l.get("call") or {}).get("state") == "idle"), lane)
+        promised = (s.get("console") or {}).get("next_call") or {}
         st, res = b.post("/api/call", {"lane": next_lane["id"]})
         if expect(r, "a new call on %s -> 200" % next_lane["id"], st, res, 200):
             call = b.status().get("call") or {}
+            r.check("the new call starts as console.next_call said it would",
+                    call.get("volume") == promised.get("volume") and call.get("output") == promised.get("output"),
+                    "next_call %r, call %r" % (promised, call))
             r.check("the new call starts at the last call's volume (%d)" % new_volume,
                     call.get("volume") == new_volume, "got %r" % call.get("volume"))
             if new_output:
