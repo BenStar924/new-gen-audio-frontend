@@ -73,6 +73,9 @@
   --font-mono: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
 }
 
+/* Kiosk: no mouse pointer (the kiosk opens the page with ?cursor=none). */
+html.no-cursor, html.no-cursor * { cursor: none !important; }
+
 /* The bundled font. Latin subset; four weights, the only ones the UI uses. */
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: block; src: url("/vendor/fonts/inter-regular.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: block; src: url("/vendor/fonts/inter-semibold.woff2") format("woff2"); }

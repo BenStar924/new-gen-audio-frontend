@@ -52,6 +52,10 @@ devices on the network. Other options, which can be combined:
 | `--splash` | Hides the boot text: a navy HUBS Audio screen from power-on until the UI appears |
 | `--screen 1024x600` | Only if the bottom or right of the UI is cut off (see section 5) |
 
+The mouse pointer is hidden on the kiosk. To show it (say, to demo with a
+mouse), set `KIOSK_CURSOR=show` in `/etc/default/hubs-kiosk` and run
+`kiosk restart`.
+
 To update: copy and unpack the new package (section 1), then run the same
 `install` command again. To undo all of it: `sudo ./deploy/autostart.sh remove`.
 
@@ -107,6 +111,9 @@ SSH), clearing the browser cache first so Cog can't show an old copy:
 rm -rf ~/.cache/cog ~/.cache/wpe* ~/.local/share/cog
 cage -- cog http://127.0.0.1:8000
 ```
+
+With the autostart installed, the same thing without a mouse pointer:
+`XCURSOR_PATH=/usr/local/lib/hubs-audio-ui/cursors cage -- cog "http://127.0.0.1:8000/?cursor=none"`
 
 **To stop:** press Ctrl+C where cage is running (or run `pkill cog` over SSH),
 then press Ctrl+C in the backend's session.

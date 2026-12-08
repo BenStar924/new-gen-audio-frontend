@@ -137,6 +137,8 @@ function displayScale(width, height, query) {
 (function () {
   function apply() {
     var d = displayScale(window.innerWidth, window.innerHeight, window.location.search);
+    /* ?cursor=none (set by the kiosk): no mouse pointer over the UI. */
+    if (/(^|[?&])cursor=none(&|$)/.test(window.location.search)) document.documentElement.classList.add("no-cursor");
     window.HUBS_DISPLAY = d;
     document.documentElement.style.zoom = d.scale === 1 ? "" : String(d.scale);
     var body = document.body;

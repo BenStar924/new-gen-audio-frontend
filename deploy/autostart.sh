@@ -144,6 +144,25 @@ do_install() {
     echo "  copied the UI and backend to $DEST"
 
     mkdir -p "$LIB"
+
+    # An invisible pointer: a cursor theme whose every cursor is one clear
+    # pixel. Cage and Cog both look cursors up by name in XCURSOR_PATH, so
+    # nothing is drawn over the UI, mouse plugged in or not.
+    rm -rf "$LIB/cursors"
+    mkdir -p "$LIB/cursors/default/cursors"
+    cp "$PKG/deploy/cursor/blank" "$LIB/cursors/default/cursors/left_ptr"
+    for name in default arrow top_left_arrow pointer hand1 hand2 pointing_hand \
+                text xterm ibeam watch wait progress left_ptr_watch half-busy \
+                crosshair cross tcross grab grabbing openhand closedhand fleur \
+                move all-scroll not-allowed no-drop forbidden help question_arrow \
+                context-menu cell copy alias col-resize row-resize sb_h_double_arrow \
+                sb_v_double_arrow ew-resize ns-resize nesw-resize nwse-resize \
+                n-resize s-resize e-resize w-resize ne-resize nw-resize se-resize \
+                sw-resize size_hor size_ver size_bdiag size_fdiag zoom-in zoom-out; do
+        ln -s left_ptr "$LIB/cursors/default/cursors/$name"
+    done
+    printf '[Icon Theme]\nName=default\nComment=HUBS Audio kiosk: no visible pointer\n' \
+        > "$LIB/cursors/default/index.theme"
     cat > "$LIB/kiosk-run" <<EOF
 #!/bin/sh
 # Started by hubs-kiosk.service on tty7 (the login prompt keeps tty1).
@@ -156,6 +175,11 @@ URL="\${KIOSK_URL:-http://127.0.0.1:8000/}"
 Q=""
 [ -n "\${KIOSK_SCREEN:-}" ] && Q="screen=\$KIOSK_SCREEN"
 [ -n "\${KIOSK_SCALE:-}" ] && Q="\${Q:+\$Q&}scale=\$KIOSK_SCALE"
+# No mouse pointer on screen, unless KIOSK_CURSOR=show.
+if [ "\${KIOSK_CURSOR:-}" != "show" ]; then
+    export XCURSOR_PATH="$LIB/cursors" XCURSOR_THEME=default
+    Q="\${Q:+\$Q&}cursor=none"
+fi
 [ -n "\$Q" ] && URL="\$URL?\$Q"
 # Cog caches aggressively: start clean so an updated UI always shows.
 rm -rf "\$HOME/.cache/cog" "\$HOME/.cache/wpe" "\$HOME/.cache/wpe-"* "\$HOME/.local/share/cog"
@@ -207,8 +231,10 @@ EOF
 #                          edge is cut off (the loading screen shows the size
 #                          the browser thinks the screen is)
 #   KIOSK_SCALE=1.25       an exact zoom, instead of fitting automatically
+#   KIOSK_CURSOR=show      show the mouse pointer (hidden by default)
 KIOSK_SCREEN=$SCREEN
 KIOSK_SCALE=
+KIOSK_CURSOR=
 EOF
     fi
 
