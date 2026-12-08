@@ -7,6 +7,8 @@ Waveshare 7" HDMI LCD (C) at 1024×600), in Hamilton livery. Static files in `ww
 No npm runtime dependency and no framework build: the UI is plain HTML, Alpine
 and a prebuilt Tailwind stylesheet, so `www/` runs on the device as-is.
 
+> **Running it on the Pi for a demo?** See [PI-QUICKSTART.md](PI-QUICKSTART.md).
+>
 > **Building the backend?** Start with [HANDOFF.md](HANDOFF.md), then
 > [API.md](API.md) (the contract). `contract-test.py` tells you when you're
 > done. `./make-release.sh` packages everything into one tarball.

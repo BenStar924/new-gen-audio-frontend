@@ -7,6 +7,7 @@
 #   kiosk.sh, deploy/   boot straight into the console (systemd + install.sh)
 #   HANDOFF.md          what the backend has to do, in order
 #   API.md              the API contract (v2), field by field
+#   PI-QUICKSTART.md    running it on the bench Pi for a demo
 #   contract-test.py    how to tell when the backend is done
 #   dev-server.py       reference backend in Python (the whole v2 contract)
 #   src/, CMakeLists.txt, toolchain-pi.cmake
@@ -34,7 +35,7 @@ rm -rf "$STAGE" "dist/$NAME.tar.gz"
 mkdir -p "$STAGE"
 
 cp -R www deploy src "$STAGE/"
-cp kiosk.sh contract-test.py dev-server.py HANDOFF.md API.md README.md \
+cp kiosk.sh contract-test.py dev-server.py HANDOFF.md API.md README.md PI-QUICKSTART.md \
    CMakeLists.txt toolchain-pi.cmake "$STAGE/"
 printf 'ui %s\napi %s\n' "$VERSION" "$API" > "$STAGE/VERSION"
 
