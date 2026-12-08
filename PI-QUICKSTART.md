@@ -8,33 +8,82 @@ check.
 **Before you start:** the Pi needs `cog` and `cage` installed (the bench Pi
 already has them) and Python 3.7 or newer (any recent Raspberry Pi OS).
 
+Below, `PI` stands for the Pi's address: `10.0.0.59` on the office network,
+or the address it gets on a laptop's hotspot (such as `192.168.137.67`).
+
 ## 1 · Copy the package onto the Pi
 
 Build the package on any computer with this repo (`./make-release.sh`), or use
-the `hubs-audio-ui-<version>.tar.gz` you were sent. Then, from that computer:
+the `hubs-audio-ui-<version>.tar.gz` you were sent. Then, from that computer
+(PowerShell or a terminal, in the folder holding the file):
 
 ```sh
-scp hubs-audio-ui-1.0.0.tar.gz hubs@10.0.0.59:~
+scp hubs-audio-ui-1.0.0.tar.gz hubs@PI:~
 ```
 
-On the Pi, over SSH (`ssh hubs@10.0.0.59`):
+On the Pi, over SSH (`ssh hubs@PI`):
 
 ```sh
+rm -rf ~/hubs-audio-ui-1.0.0
 tar xzf hubs-audio-ui-1.0.0.tar.gz
 cd ~/hubs-audio-ui-1.0.0 && sha256sum -c --quiet SHA256SUMS
 ```
 
-This creates `~/hubs-audio-ui-1.0.0`. The checksum command prints nothing if
-the copy arrived intact.
+This creates `~/hubs-audio-ui-1.0.0` (the `rm` clears an older copy first).
+The checksum command prints nothing if the copy arrived intact.
 
-## 2 · Start the backend (SSH is fine), and leave it running
+## 2 · Start it at power-on (recommended)
+
+One command sets the Pi to start the backend and show the UI full screen
+every time it powers on:
 
 ```sh
 cd ~/hubs-audio-ui-1.0.0
-python3 dev-server.py
+sudo ./deploy/autostart.sh install --demo-controls
+sudo reboot
 ```
 
-You should see `HUBS Audio mock backend (API v2) on http://127.0.0.1:8000`.
+After the reboot the screen shows the HUBS Audio loading screen, then the
+console. `--demo-controls` opens the demo controls (section 4) to other
+devices on the network. Other options, which can be combined:
+
+| Option | Effect |
+| --- | --- |
+| `--splash` | Hides the boot text: a navy HUBS Audio screen from power-on until the UI appears |
+| `--screen 1024x600` | Only if the bottom or right of the UI is cut off (see section 5) |
+
+To update: copy and unpack the new package (section 1), then run the same
+`install` command again. To undo all of it: `sudo ./deploy/autostart.sh remove`.
+
+### Getting back to a command prompt
+
+The UI never locks you out. Any of these works:
+
+| Where you are | What to do |
+| --- | --- |
+| At the Pi, with a keyboard | **Ctrl+Alt+F2** shows a login prompt. **Ctrl+Alt+F7** goes back to the UI |
+| Over SSH | `kiosk stop`: the UI closes and the login prompt shows, until the next boot |
+| Over SSH | `kiosk off`: the UI stays off at every boot, until `kiosk on` |
+| No keyboard, no network | Put the SD card in a computer and create an empty file named `no-kiosk` on its boot partition (the drive that opens on Windows). The next boot skips the UI. Delete the file to bring it back |
+
+Other `kiosk` commands: `kiosk start`, `kiosk restart`, `kiosk status`, and
+`kiosk log` (what the backend and UI last printed).
+
+Backend options for the autostart (such as `--lanes 4`, `--login-required` or
+`--demo`) go in `/etc/default/hubs-backend`; run `kiosk restart` after
+changing them.
+
+## 3 · Or run it by hand
+
+Stop the autostart first if it's installed (`kiosk stop`). Start the backend
+(SSH is fine), and leave it running:
+
+```sh
+cd ~/hubs-audio-ui-1.0.0
+python3 dev-server.py --host 0.0.0.0
+```
+
+You should see `HUBS Audio mock backend (API v2) on http://0.0.0.0:8000`.
 
 **Don't use `python3 -m http.server` for this UI.** It serves the pages but
 not the `/api` the UI needs, so the screen would show a red status light and
@@ -44,33 +93,58 @@ Options:
 
 | Option | Effect |
 | --- | --- |
+| `--host 0.0.0.0` | Lets a laptop or phone open the demo controls (section 4) |
 | `--lanes 4` | Number of lanes |
 | `--consoles 2` | Number of consoles |
 | `--login-required` | Start at the Locked screen |
 | `--role operator` | Be an Operator console (no Settings or Engineering) |
 | `--demo` | Lanes ring by themselves |
 
-## 3 · Launch the kiosk on the Pi itself (its own screen and keyboard, not SSH)
-
-Clear the browser cache first. Otherwise Cog can keep showing the old UI.
+Then launch the kiosk **on the Pi itself** (its own screen and keyboard, not
+SSH), clearing the browser cache first so Cog can't show an old copy:
 
 ```sh
 rm -rf ~/.cache/cog ~/.cache/wpe* ~/.local/share/cog
 cage -- cog http://127.0.0.1:8000
 ```
 
-`cage` is for the bench, so a mouse cursor is visible; production runs bare
-`cog`. The UI scales itself to the panel (1.25× on the Waveshare 7"
-1024×600).
-
 **To stop:** press Ctrl+C where cage is running (or run `pkill cog` over SSH),
 then press Ctrl+C in the backend's session.
 
-**If the page is blank or unstyled:** the WPE cache is stale.
+## 4 · Demo controls: make a lane ring
 
-```sh
-pkill cog ; rm -rf ~/.cache/cog ~/.cache/wpe* ~/.local/share/cog
+There are no real lanes on the bench, so calls are made from a control page.
+With the backend started with `--host 0.0.0.0` (or installed with
+`--demo-controls`), open this on a laptop or phone on the same network:
+
 ```
+http://PI:8000/demo
+```
+
+Tap **Ring** on a lane and the console shows it ringing; tap the lane on the
+console to answer. The page also sets lanes busy (in a call on another
+console), on hold, idle or faulty, and switches login on and off.
+
+## 5 · If part of the UI is cut off
+
+The UI sizes itself to the screen the browser reports. The loading screen
+shows that size in small text under "Starting…" (for example
+`Screen 1024 × 600`). The Waveshare 7" panel is **1024 × 600**.
+
+- **It says 1024 × 600, but the bottom is still cut off:** tell the
+  developer. That shouldn't happen.
+- **It says something bigger, such as 1024 × 768 or 1280 × 720:** the Pi is
+  sending the panel a bigger picture than it shows. The cleanest fix is to
+  set the Pi's video mode to the panel's: add this, with a space before it,
+  to the end of the single line in `/boot/firmware/cmdline.txt`, then reboot:
+
+  ```
+  video=HDMI-A-1:1024x600@60
+  ```
+
+  Or tell the UI the visible size instead. With the autostart, run
+  `sudo ./deploy/autostart.sh install --screen 1024x600`. By hand, open
+  `http://127.0.0.1:8000/?screen=1024x600` in Cog.
 
 ## Demo logins and codes
 
@@ -89,17 +163,14 @@ credentials.
 
 ## Preview from your own computer (optional)
 
-While step 2 is running, forward the port over SSH:
-
-```sh
-ssh -L 8000:127.0.0.1:8000 hubs@10.0.0.59
-```
-
-Then open <http://127.0.0.1:8000> in a browser on your computer. It is the
-same UI and backend the Pi is running.
+With the backend started with `--host 0.0.0.0`, open <http://PI:8000> in a
+browser on your computer. Without it, forward the port over SSH first
+(`ssh -L 8000:127.0.0.1:8000 hubs@PI`) and open <http://127.0.0.1:8000>. It
+is the same UI and backend the Pi is running.
 
 ## The hardware smoke test is unchanged
 
 `cd ~/operatorconsole && sudo ./hwtest`, as before. It and the demo UI are
-independent: run whichever you're testing. Neither starts at boot. For
-autostart, see `deploy/install.sh` and HANDOFF.md.
+independent: stop the UI (`kiosk stop`) before running whichever you're
+testing. For the production deployment units, see `deploy/install.sh` and
+HANDOFF.md.
