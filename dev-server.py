@@ -34,7 +34,7 @@ import os
 import random
 import threading
 import time
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 WWW_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 
@@ -984,6 +984,8 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
         with LOCK:
             if path == "/api/status":
                 return self.send_json(status_payload())
+            if path in ("/demo", "/demo/"):
+                return self.send_bytes(DEMO_PAGE.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/settings":
                 try:
                     require_settings()
@@ -1054,6 +1056,130 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
         super().log_message(fmt, *args)
 
 
+# ---------------------------------------------------------------- demo panel
+
+# A control page for running a demo: open http://<pi>:8000/demo on a laptop or
+# phone (start with --host 0.0.0.0) and make lanes ring, go busy or on hold on
+# cue. It drives the /api/sim endpoints, so it is part of this mock only and
+# never of the real backend.
+DEMO_PAGE = r"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>HUBS Audio demo controls</title>
+<style>
+  :root { --navy:#2B2A5E; --line:#C9CDE0; --bg:#EDEFF5; --dim:#6B6E8C; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:#16162E; }
+  header { background:var(--navy); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header b { letter-spacing:.08em; }
+  main { padding:12px 16px 32px; max-width:760px; margin:0 auto; }
+  h2 { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin:18px 0 8px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .lane { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #E2E5EF; }
+  .lane:last-child { border-bottom:0; }
+  .dot { width:14px; height:14px; border-radius:50%; flex:none; }
+  .name { font-weight:700; min-width:140px; flex:1; }
+  .state { font-size:12px; color:var(--dim); min-width:90px; }
+  button { font:inherit; font-weight:600; border:1px solid var(--line); background:#F5F6FA; color:var(--navy);
+           border-radius:8px; padding:9px 12px; cursor:pointer; }
+  button.primary { background:var(--navy); color:#fff; border-color:var(--navy); }
+  button.on { background:var(--navy); color:#fff; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  #msg { font-size:13px; color:var(--dim); min-height:18px; margin-top:8px; }
+</style></head>
+<body>
+<header><b>HUBS AUDIO &middot; DEMO CONTROLS</b><span id="conn">&hellip;</span></header>
+<main>
+  <div class="row">
+    <button class="primary" onclick="ringRandom()">Ring a random lane</button>
+    <button onclick="allIdle()">All lanes idle</button>
+    <button onclick="sim('reset', {})">Reset everything</button>
+  </div>
+  <div id="msg"></div>
+
+  <h2>Lanes</h2>
+  <div class="card" id="lanes">Loading&hellip;</div>
+
+  <h2>Console</h2>
+  <div class="card">
+    <div class="row" style="padding:6px 0">
+      <span style="flex:1">Login required (Locked screen)</span>
+      <button id="login-on" onclick="sim('login', {required:true, user:null})">On</button>
+      <button id="login-off" onclick="sim('login', {required:false, user:'Hamilton Audio'})">Off</button>
+    </div>
+    <div class="row" style="padding:6px 0">
+      <span style="flex:1">Answer a ringing lane without a PIN</span>
+      <button id="awp-on" onclick="sim('features', {answer_without_pin:true})">On</button>
+      <button id="awp-off" onclick="sim('features', {answer_without_pin:false})">Off</button>
+    </div>
+    <div class="row" style="padding:6px 0">
+      <span style="flex:1">Audio chain link (status light)</span>
+      <button id="a2b-on" onclick="sim('console', {a2b:true})">OK</button>
+      <button id="a2b-off" onclick="sim('console', {a2b:false})">Failed</button>
+    </div>
+  </div>
+  <p style="font-size:12px;color:var(--dim)">Ringing: the lane rings on the console until someone answers it there.
+  Busy: in a call on another console. Hold: the on-hold reminder. Fault: out of service.</p>
+</main>
+<script>
+var COLORS = {red:"#E0302A",orange:"#F07A1A",amber:"#F5A300",yellow:"#F2D21B",lime:"#9BD62A",green:"#25A244",
+  teal:"#12A08E",cyan:"#1BC3E0",sky:"#3B9BF0",blue:"#2257D6",indigo:"#4B3FC4",violet:"#7B4BD8",purple:"#9C3FB8",
+  magenta:"#D62F9E",pink:"#F27AB0",white:"#DDDDDD"};
+var STATE = {idle:"No call", ringing:"Ringing", active:"In a call (here)", busy:"Busy (other console)", held:"On hold"};
+var last = null;
+function say(t) { document.getElementById("msg").textContent = t; }
+function sim(name, body) {
+  return fetch("/api/sim/" + name, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)})
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); }); })
+    .then(poll).catch(function (e) { say("Didn't work: " + e.message); });
+}
+function laneState(id, state) { return sim("lane", {lane:id, state:state}); }
+function fault(id, on) {
+  return sim("lane", {lane:id, codes: on ? [{code:"DEMO-FAULT", severity:"error", text:"Out of service (demo)"}] : []});
+}
+function lanes() { return (last ? last.devices : []).filter(function (d) { return d.kind === "lane"; })
+  .sort(function (a, b) { return a.number - b.number; }); }
+function ringRandom() {
+  var idle = lanes().filter(function (l) { return l.call.state === "idle" && l.health !== "error"; });
+  if (!idle.length) return say("No idle lane to ring.");
+  var l = idle[Math.floor(Math.random() * idle.length)];
+  laneState(l.id, "ringing"); say((l.name || "Lane " + l.number) + " is ringing.");
+}
+function allIdle() {
+  var busy = lanes().filter(function (l) { return l.call.state !== "idle" && l.call.state !== "active"; });
+  Promise.all(busy.map(function (l) { return laneState(l.id, "idle"); })).then(poll);
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function render() {
+  var html = lanes().map(function (l) {
+    var name = l.name || ("Lane " + l.number), st = l.call.state, bad = l.health === "error";
+    return '<div class="lane"><span class="dot" style="background:' + (COLORS[l.color] || "#ccc") + '"></span>' +
+      '<span class="name">' + esc(name) + (l.name ? ' <span style="color:#94A0BB">(' + l.number + ')</span>' : '') + '</span>' +
+      '<span class="state">' + (bad ? "Out of service" : (STATE[st] || st)) + '</span>' +
+      '<button class="' + (st === "ringing" ? "on" : "") + '" onclick="laneState(\'' + l.id + '\',\'ringing\')">Ring</button>' +
+      '<button class="' + (st === "busy" ? "on" : "") + '" onclick="laneState(\'' + l.id + '\',\'busy\')">Busy</button>' +
+      '<button class="' + (st === "held" ? "on" : "") + '" onclick="laneState(\'' + l.id + '\',\'held\')">Hold</button>' +
+      '<button onclick="laneState(\'' + l.id + '\',\'idle\')">Idle</button>' +
+      '<button class="' + (bad ? "on" : "") + '" onclick="fault(\'' + l.id + '\',' + !bad + ')">Fault</button></div>';
+  }).join("");
+  document.getElementById("lanes").innerHTML = html || "No lanes.";
+  function on(id, yes) { document.getElementById(id).className = yes ? "on" : ""; }
+  on("login-on", last.session.login_required); on("login-off", !last.session.login_required);
+  on("awp-on", last.features.answer_without_pin); on("awp-off", !last.features.answer_without_pin);
+  on("a2b-on", last.console.a2b); on("a2b-off", !last.console.a2b);
+}
+function poll() {
+  return fetch("/api/status").then(function (r) { return r.json(); }).then(function (j) {
+    last = j; document.getElementById("conn").textContent = "connected"; render();
+  }).catch(function () { document.getElementById("conn").textContent = "no backend"; });
+}
+poll(); setInterval(poll, 1000);
+</script>
+</body></html>
+"""
+
+
 ARGS = None
 
 
@@ -1067,6 +1193,9 @@ def main():
                     help="this console's role (default master)")
     ap.add_argument("--login-required", action="store_true", help="start at the Locked screen")
     ap.add_argument("--demo", action="store_true", help="lanes ring on their own")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="address to listen on (default 127.0.0.1; 0.0.0.0 lets a laptop or phone "
+                         "on the same network open the demo controls at /demo)")
     ARGS = ap.parse_args()
     if ARGS.lanes + ARGS.consoles > MAX_DEVICES:
         raise SystemExit("at most %d devices per site (lanes + consoles)" % MAX_DEVICES)
@@ -1077,14 +1206,23 @@ def main():
     if ARGS.demo:
         threading.Thread(target=demo_loop, daemon=True).start()
 
-    server = HTTPServer(("127.0.0.1", ARGS.port), ConsoleHandler)
-    print("HUBS Audio mock backend (API v%d) on http://127.0.0.1:%d" % (API_VERSION, ARGS.port))
+    # One thread per request (state is guarded by LOCK), so a slow client,
+    # such as a phone on the demo page, never holds up the console's own
+    # requests.
+    ThreadingHTTPServer.daemon_threads = True
+    server = ThreadingHTTPServer((ARGS.host, ARGS.port), ConsoleHandler)
+    print("HUBS Audio mock backend (API v%d) on http://%s:%d" % (API_VERSION, ARGS.host, ARGS.port))
     print("  %d lanes, %d consoles, this console is the %s%s%s" % (
         len(lanes()), len(consoles()), me()["role"],
         ", login required" if ARGS.login_required else "",
         ", demo ringing on" if ARGS.demo else ""))
     print("  developer password %s; engineering code %s; users: Alex Teller 1111, "
           "Sam Tech 2222, Pat Admin 3333, Jo Owner 4444" % (DEV_PASSWORD, ENGINEERING_CODE))
+    if ARGS.host == "127.0.0.1":
+        print("  demo controls: http://127.0.0.1:%d/demo (start with --host 0.0.0.0 to open "
+              "them from a laptop or phone)" % ARGS.port)
+    else:
+        print("  demo controls: http://<this device's address>:%d/demo" % ARGS.port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

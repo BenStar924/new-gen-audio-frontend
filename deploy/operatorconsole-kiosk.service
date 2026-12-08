@@ -42,6 +42,8 @@ Environment=CONSOLE_PORT=8000
 # an exact factor instead (e.g. 1.4). See README, Display.
 Environment=CONSOLE_PANEL_INCHES=
 Environment=CONSOLE_SCALE=
+# Only if the bottom or right edge is cut off: the visible size, e.g. 1024x600.
+Environment=CONSOLE_SCREEN=
 
 # Cog platform/display flags. Confirm against the environment guide's Display
 # Configuration section on real hardware. Empty = Cog's defaults.

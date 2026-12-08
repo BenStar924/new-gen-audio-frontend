@@ -23,6 +23,11 @@ if [ -n "${CONSOLE_SCALE:-}" ]; then
 elif [ -n "${CONSOLE_PANEL_INCHES:-}" ]; then
     QUERY="panel=$CONSOLE_PANEL_INCHES"
 fi
+# CONSOLE_SCREEN=1024x600 fits the UI into that box: for a panel that shows
+# less of the picture than the video mode it is sent (bottom cut off).
+if [ -n "${CONSOLE_SCREEN:-}" ]; then
+    QUERY="${QUERY:+$QUERY&}screen=$CONSOLE_SCREEN"
+fi
 if [ -n "$QUERY" ]; then
     case "$URL" in
         *\?*) URL="$URL&$QUERY" ;;

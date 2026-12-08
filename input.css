@@ -66,15 +66,33 @@
   --color-led-bezel:  #CDD1DC;
   --color-led-bezel-d:#9CA2B4;
 
-  /* System stack only — no web font is reachable on the offline device. */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Inter ships with the UI (www/vendor/fonts, SIL OFL), so the device, a
+     laptop and the screenshots all set text identically: a Pi's own fallback
+     font is wider and taller and would change every layout. */
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
 }
+
+/* The bundled font. Latin subset; four weights, the only ones the UI uses. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: block; src: url("/vendor/fonts/inter-regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; font-display: block; src: url("/vendor/fonts/inter-semibold.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 700; font-display: block; src: url("/vendor/fonts/inter-bold.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 800; font-display: block; src: url("/vendor/fonts/inter-extrabold.woff2") format("woff2"); }
 
 /* Alpine paints x-data state on init; without this the raw pre-Alpine markup
    flashes on screen first. */
 [x-cloak] {
   display: none !important;
+}
+
+/* First paint, before any script has run (index.html sets class="booting" on
+   <html>; app.js removes it once Alpine is up): navy with the Hamilton mark,
+   matching the in-page loading screen, so boot never shows a white or empty
+   page. The mark is the same literal-navy SVG as the masthead. */
+html.booting {
+  background: var(--color-navy)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect x='1' y='1' width='46' height='46' rx='11' fill='%23fff'/%3E%3Cpath fill='%232B2A5E' d='M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z'/%3E%3C/svg%3E")
+    center 35% / 120px 120px no-repeat;
 }
 
 @layer base {
@@ -179,9 +197,19 @@
   }
 
   /* Held-down feedback. Driven by a delegated pointer listener in app.js
-     rather than :active, which sticks on some touch panels. */
-  .is-pressed {
-    filter: brightness(0.92);
+     rather than :active, which sticks on some touch panels. A flat grey
+     wash over the whole button, its contents included: one cheap layer,
+     where a CSS filter would repaint the button through an offscreen
+     buffer on every press (slow on the Pi's GPU). */
+  button { position: relative; }
+  button.is-pressed::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: rgb(16 23 32 / 0.12);
+    pointer-events: none;
+    z-index: 1;
   }
   .btn.is-pressed {
     transform: translateY(2px);
@@ -225,6 +253,7 @@
     cursor: pointer;
   }
   .lane-key-big.is-pressed { background: var(--color-alt); }
+  .lane-key-big.is-pressed::before { background: rgb(16 23 32 / 0.08); }
   .lane-key-title { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; max-width: 100%; }
   .lane-key-label {
     font-size: 10px;
@@ -309,6 +338,21 @@
   @keyframes call-pulse {
     0%   { transform: scale(1);   opacity: 0.7; }
     100% { transform: scale(1.45); opacity: 0; }
+  }
+
+  /* Loading dots: three dots lit in turn. steps() so the GPU never
+     interpolates, like the call lights. */
+  .loading-dots { display: flex; gap: 0.5rem; }
+  .loading-dots span {
+    width: 0.6rem; height: 0.6rem; border-radius: 9999px;
+    background: var(--color-onchrome); opacity: 0.25;
+    animation: loading-dot 1.2s steps(1, end) infinite;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.4s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.8s; }
+  @keyframes loading-dot {
+    0%   { opacity: 1; }
+    33%  { opacity: 0.25; }
   }
 
   /* A2B chain diagram: the node where a failure starts. */

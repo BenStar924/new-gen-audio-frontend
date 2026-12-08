@@ -123,7 +123,8 @@ sudo reboot
   and smaller panels are not supported (the Active Call screen does not fit).
 - **Per-device scaling:** for a panel that isn't 7-inch, set
   `CONSOLE_PANEL_INCHES` (its diagonal) in the kiosk unit; `CONSOLE_SCALE`
-  sets an exact factor. Both are read by `kiosk.sh` and passed to the UI in
+  sets an exact factor, and `CONSOLE_SCREEN=1024x600` fits the UI into that
+  box if a panel cuts off the bottom or right edge. All are read by `kiosk.sh` and passed to the UI in
   its URL; the backend is not involved.
 - **Supported sizes:** listed in README → Display. CI checks every screen at
   each of them, with `npm run test:screens`.

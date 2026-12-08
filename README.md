@@ -81,9 +81,13 @@ scaled to suit each device, set in the kiosk unit
 | *(neither set)* | Any 7" panel, including the production 1024×600 | Fits the panel: scale 1.25 at 1024×600, so a 64px touch target stays about 15 mm |
 | `CONSOLE_PANEL_INCHES=10.1` | A bigger or smaller panel | Controls keep their designed physical size, and a bigger panel shows more room rather than bigger buttons |
 | `CONSOLE_SCALE=1.4` | Tuning by eye | An exact factor; wins if both are set |
+| `CONSOLE_SCREEN=1024x600` | The bottom or right edge is cut off | Fits the UI into that box at the top left. For a panel that shows less of the picture than the video mode the Pi sends it. Combines with either of the above |
 
 Whatever is set, the scale never goes beyond what fits, so the layout is
-always fully on screen. The Developer screen shows the resolution, scale and
+always fully on screen. The page is sized in pixels rather than as a
+percentage of the window, because zoom and percentages interact differently
+in Chromium (a laptop) and WebKit (Cog on the device). The loading screen shows
+the screen size the browser reports, and the Developer screen shows the resolution, scale and
 mode in use, e.g. `1280x800 · scale 1.12 (panel)`. The logic is in
 `displayScale` at the top of `app.js`.
 
@@ -219,8 +223,11 @@ cp package/dist/cdn.min.js www/vendor/alpine.min.js
 ## Design decisions
 
 **Nothing is loaded from a network.** Tailwind is prebuilt, Alpine is vendored,
-icons are inline SVG, type is the system font stack, and the favicon is a data
-URI. The device is offline, and CDN requests hang until they time out.
+icons are inline SVG, the favicon is a data URI, and the one typeface, Inter,
+ships in `www/vendor/fonts` (a Latin subset of four weights, about 85 KB, SIL
+Open Font License in `OFL.txt` beside it). A bundled font, not the system
+stack, so text sets identically on the device and on a laptop: the Pi's
+fallback font is wider and taller and changes every layout. The device is offline, and CDN requests hang until they time out.
 
 ```sh
 curl -s http://127.0.0.1:8000 | grep -iE "cdn|https?://"    # expect no output

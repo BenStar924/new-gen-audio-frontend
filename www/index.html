@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="booting">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -819,6 +819,26 @@
                 x-on:pointerup.prevent.throttle.250ms="kbAccept()">Enter</button>
       </div>
     </div>
+  </div>
+
+  <!-- Loading screen while the console starts: until the backend first
+       answers. Before any script has run, html.booting in input.css paints
+       the same navy and logo, so there is no white flash or empty UI. -->
+  <div x-show="!booted" class="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-5 bg-navy text-onchrome"
+       data-testid="loading" role="status" aria-live="polite">
+    <svg class="w-24 h-24" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
+      <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
+    </svg>
+    <div class="flex flex-col items-center leading-none">
+      <p class="text-3xl font-extrabold tracking-[0.1em]">HUBS Audio</p>
+      <p class="mt-2 text-[10px] font-bold tracking-[0.22em] text-navy-tint">HAMILTON BY GUNNEBO</p>
+    </div>
+    <div class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+    <p class="text-sm text-navy-tint" x-text="bootSlow ? 'Still waiting for the console backend…' : 'Starting…'">Starting…</p>
+    <!-- What the browser reports for the screen: if part of the UI is cut off,
+         compare this with the panel's real size (see PI-QUICKSTART.md). -->
+    <p class="text-[10px] text-navy-tint tabular-nums opacity-70" data-testid="loading-screen-size" x-text="screenSizeText"></p>
   </div>
 
   <!-- Screensaver after 5 minutes idle. It swallows the waking touch so that

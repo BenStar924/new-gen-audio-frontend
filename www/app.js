@@ -95,6 +95,10 @@
  *                   room instead of bigger buttons.
  *   ?scale=1.4      exact: a fixed factor, for tuning by eye.
  *
+ * And, with any of them, ?screen=1024x600 (CONSOLE_SCREEN) fits the UI into
+ * that box at the top left of the window: for a panel that shows less of
+ * the picture than the video mode the Pi sends it.
+ *
  * Whatever the mode, the scale never exceeds what fits: the 800x480 layout
  * must always be on screen. The result is kept in window.HUBS_DISPLAY and
  * shown on the Developer screen. */
@@ -102,6 +106,13 @@ var DESIGN_WIDTH = 800, DESIGN_HEIGHT = 480, DESIGN_INCHES = 7;
 
 function displayScale(width, height, query) {
   var params = new URLSearchParams(query || "");
+  /* ?screen=1024x600: lay out in that box (top left) instead of the whole
+     window, for a panel that shows less than the video mode it is sent. */
+  var box = /^(\d{3,4})x(\d{3,4})$/.exec(params.get("screen") || "");
+  var boxed = false;
+  if (box && +box[1] >= 320 && +box[2] >= 240) {
+    width = Math.min(width, +box[1]); height = Math.min(height, +box[2]); boxed = true;
+  }
   var fit = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT);
   var scale = fit, mode = "fit";
   var exact = parseFloat(params.get("scale"));
@@ -115,17 +126,28 @@ function displayScale(width, height, query) {
   }
   var clamped = scale > fit;
   if (clamped) scale = fit;
-  return { width: width, height: height, mode: mode, clamped: clamped,
+  return { width: width, height: height, mode: mode, clamped: clamped, boxed: boxed,
            scale: Math.floor(scale * 100) / 100 };
 }
 
+/* The page is given an exact size in pixels rather than "100% of the
+   window": how percentages and viewport units interact with zoom differs
+   between browser engines (Chromium on a laptop, WebKit in Cog on the
+   device), and a size in px scales the same way in every one of them. */
 (function () {
   function apply() {
     var d = displayScale(window.innerWidth, window.innerHeight, window.location.search);
     window.HUBS_DISPLAY = d;
     document.documentElement.style.zoom = d.scale === 1 ? "" : String(d.scale);
+    var body = document.body;
+    if (body) {
+      body.style.width = d.width / d.scale + "px";
+      body.style.height = d.height / d.scale + "px";
+      /* In a ?screen box, full-screen overlays fill the box, not the window. */
+      body.style.contain = d.boxed ? "layout" : "";
+    }
   }
-  apply();
+  if (document.body) apply(); else document.addEventListener("DOMContentLoaded", apply);
   window.addEventListener("resize", apply);
 })();
 
@@ -272,6 +294,9 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+/* True when two JSON-shaped values differ. */
+function differs(a, b) { return JSON.stringify(a) !== JSON.stringify(b); }
+
 function pad2(n) { return (n < 10 ? "0" : "") + n; }
 
 /* ---------- the component ---------- */
@@ -282,6 +307,9 @@ document.addEventListener("alpine:init", function () {
       uiVersion: "1.0.0",
 
       /* Display size and scale, for the Developer screen. */
+      get screenSizeText() {
+        return "Screen " + window.innerWidth + " × " + window.innerHeight;
+      },
       get displayText() {
         var d = window.HUBS_DISPLAY;
         if (!d) return "";
@@ -320,6 +348,12 @@ document.addEventListener("alpine:init", function () {
       lastActivity: Date.now(),
       screensaver: false,
       restarting: false,
+
+      /* Loading screen: shown from first paint until the backend first
+         answers, so the operator never sees an empty, half-working console
+         while the device boots. */
+      booted: false,
+      bootStartS: Date.now() / 1000,
 
       dev: { unlocked: false, mode: null, returnTo: "troubleshooting", log: [] },
 
@@ -430,6 +464,16 @@ document.addEventListener("alpine:init", function () {
         return n <= 8 ? Math.max(n, 1) : Math.ceil(n / 2);
       },
 
+      /* After 20 s without an answer the loading screen says what it is
+         waiting for, so a stuck boot doesn't look like a frozen screen. */
+      get bootSlow() {
+        /* nowS first: it ticks every 250 ms, and reading it is what makes
+           Alpine re-check this. (Before the backend answers, nowS is the
+           browser's own clock.) */
+        var elapsed = this.nowS - this.bootStartS;
+        return !this.booted && elapsed > 20;
+      },
+
       get laneRows() { return this.lanes.length <= 8 ? 1 : 2; },
 
       /* Pixel sizes for the identity graphic and LED button. Fixed steps
@@ -489,6 +533,9 @@ document.addEventListener("alpine:init", function () {
 
       init: function () {
         var self = this;
+        /* Alpine is up: the in-page loading screen takes over from the
+           static one painted before any script ran (html.booting). */
+        document.documentElement.classList.remove("booting");
         this.poll();
         setInterval(function () { self.poll(); }, TIMERS.pollMs);
         setInterval(function () { self.tick(); }, 250);
@@ -587,22 +634,34 @@ document.addEventListener("alpine:init", function () {
 
       applyStatus: function (data) {
         if (!data || typeof data !== "object") return;
+        this.booted = true;
         if (typeof data.api === "number") this.backendApi = data.api;
-        if (typeof data.now === "number") this.serverOffset = data.now - Date.now() / 1000;
-        if (data.console && typeof data.console === "object") this.consoleInfo = data.console;
-        if (Array.isArray(data.devices)) this.devices = data.devices;
-        if ("call" in data) this.call = data.call;
-        if (Array.isArray(data.outputs)) this.outputs = data.outputs;
-        if (data.session && typeof data.session === "object") {
+        if (typeof data.now === "number") {
+          /* Clock offset: only a real drift is worth a re-render. */
+          var offset = data.now - Date.now() / 1000;
+          if (Math.abs(offset - this.serverOffset) > 0.5) this.serverOffset = offset;
+        }
+        /* Each field is replaced only when it changed. A fresh object every
+           second would make Alpine re-run every binding on the screen once a
+           second, which the Pi Zero feels as stutter and slow taps. Compared
+           with what is on screen (not the last reply), so an optimistic local
+           change the backend didn't take is put right. */
+        var self = this;
+        function take(field, value) { if (differs(self[field], value)) self[field] = value; }
+        if (data.console && typeof data.console === "object") take("consoleInfo", data.console);
+        if (Array.isArray(data.devices)) take("devices", data.devices);
+        if ("call" in data) take("call", data.call);
+        if (Array.isArray(data.outputs)) take("outputs", data.outputs);
+        if (data.session && typeof data.session === "object" && differs(this.session, data.session)) {
           var wasLocked = this.locked;
           this.session = data.session;
           if (!wasLocked && this.locked) this.onLocked();
         }
-        if (data.sync) this.sync = data.sync;
-        if (typeof data.service_panel === "boolean") this.servicePanel = data.service_panel;
-        if (data.features) this.features = data.features;
-        if (data.branding) this.branding = data.branding;
-        if (typeof data.message === "string") this.message = data.message;
+        if (data.sync) take("sync", data.sync);
+        if (typeof data.service_panel === "boolean") take("servicePanel", data.service_panel);
+        if (data.features) take("features", data.features);
+        if (data.branding) take("branding", data.branding);
+        if (typeof data.message === "string") take("message", data.message);
 
         /* v1 is Hamilton-branded only; a customer theme applies only once the
            backend turns customer branding on. */
@@ -1359,14 +1418,33 @@ document.addEventListener("alpine:init", function () {
  * :active, which sticks on some touch panels when a press is cancelled
  * mid-gesture. Taps bind to pointerup in the markup (click is unreliable under
  * WPE), with Alpine's .throttle modifier as the duplicate-event guard. */
-document.addEventListener("pointerdown", function (event) {
-  var button = event.target.closest("button");
-  if (button && !button.disabled) button.classList.add("is-pressed");
-});
+/* Shown for at least PRESS_MIN_MS, so a quick tap on the touchscreen still
+   visibly greys the button. touchstart as well as pointerdown: on some WPE
+   builds the pointer events for a touch arrive late. */
+var PRESS_MIN_MS = 110;
 
-["pointerup", "pointercancel", "pointerleave"].forEach(function (name) {
-  document.addEventListener(name, function (event) {
-    var button = event.target.closest && event.target.closest("button");
-    if (button) button.classList.remove("is-pressed");
-  });
+function pressedButton(event) {
+  var button = event.target && event.target.closest && event.target.closest("button");
+  return button && !button.disabled ? button : null;
+}
+
+function pressStart(event) {
+  var button = pressedButton(event);
+  if (!button) return;
+  button.classList.add("is-pressed");
+  button.hubsPressedAt = Date.now();
+}
+
+function pressEnd(event) {
+  var button = pressedButton(event);
+  if (!button) return;
+  var left = PRESS_MIN_MS - (Date.now() - (button.hubsPressedAt || 0));
+  if (left <= 0) return button.classList.remove("is-pressed");
+  setTimeout(function () { button.classList.remove("is-pressed"); }, left);
+}
+
+document.addEventListener("pointerdown", pressStart, { passive: true });
+document.addEventListener("touchstart", pressStart, { passive: true });
+["pointerup", "pointercancel", "pointerleave", "touchend", "touchcancel"].forEach(function (name) {
+  document.addEventListener(name, pressEnd, { passive: true });
 });
