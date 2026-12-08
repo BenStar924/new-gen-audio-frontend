@@ -266,9 +266,10 @@ letter and a second tap locks caps. Passwords are typed exactly as entered.
 screen's App log shows them live.
 
 **No stray taps after a screen change.** For a moment after the screen
-changes, taps are ignored: 1.5 s after a call ends, because the lane keys
-appear where Hang up was and a repeated tap would call a lane, and 0.5 s
-after any other change. A press that starts inside that window stays
+changes, taps are ignored: 0.8 s after a call ends, because the lane keys
+appear where Hang up was and a repeated tap would call a lane, and 0.25 s
+after any other change (`callEndGuardMs` and `screenChangeGuardMs` in
+`TIMERS`). A press that starts inside that window stays
 ignored through its release. Hang up also takes one tap only: it shows
 "Ending…" until the call is gone.
 

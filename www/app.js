@@ -215,8 +215,8 @@ var TIMERS = {
      for the old screen can't land on the new one: after a call ends the
      lane keys appear where Hang up was, and a second tap on Hang up would
      otherwise call a lane. */
-  callEndGuardMs:         1500,
-  screenChangeGuardMs:     500
+  callEndGuardMs:          800,
+  screenChangeGuardMs:     250
 };
 
 /* The provisional capability matrix. The design doc defers the full
