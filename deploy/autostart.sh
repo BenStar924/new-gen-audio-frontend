@@ -372,6 +372,36 @@ KIOSK_SCALE=
 KIOSK_CURSOR=
 EOF
     fi
+    # Drawing speed. Measured on the bench Pi Zero 2 W, WebKit took 0.5-1.3 s
+    # to paint each new screen through the graphics chip (Skia on the
+    # VideoCore GPU). These are added to an existing file too, once each.
+    kiosk_setting() {
+        grep -q "^#* *$1=" /etc/default/hubs-kiosk || printf '%s\n' "$2" >> /etc/default/hubs-kiosk
+    }
+    kiosk_setting WEBKIT_SKIA_ENABLE_CPU_RENDERING "
+# Draw with the processor rather than the Pi's graphics chip, which is slow
+# at it. Put a # in front to draw with the graphics chip again (kiosk restart).
+WEBKIT_SKIA_ENABLE_CPU_RENDERING=1"
+    kiosk_setting WEBKIT_DISABLE_COMPOSITING_MODE "
+# Only if screens are still slow to appear: remove the # below (kiosk restart).
+#WEBKIT_DISABLE_COMPOSITING_MODE=1"
+
+    # The processor at full speed all the time: the default (ondemand) starts
+    # each tap slowly and speeds up after. remove puts it back.
+    cat > "$UNITS/hubs-cpu-speed.service" <<'EOF'
+# HUBS Audio: run the processor at full speed (installed by deploy/autostart.sh).
+[Unit]
+Description=HUBS Audio: processor at full speed
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g"; done'
+ExecStop=/bin/sh -c 'for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo ondemand > "$g"; done'
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
     cat > "$UNITS/hubs-backend.service" <<EOF
 # HUBS Audio backend: serves the UI and its API on port 8000 (API.md).
@@ -442,8 +472,8 @@ EOF
     [ "$LEAN" = 1 ] && make_lean
 
     systemctl daemon-reload
-    systemctl enable hubs-backend.service hubs-kiosk.service >/dev/null 2>&1
-    systemctl restart hubs-backend.service
+    systemctl enable hubs-backend.service hubs-kiosk.service hubs-cpu-speed.service >/dev/null 2>&1
+    systemctl restart hubs-cpu-speed.service hubs-backend.service
 
     cat <<EOF
 
@@ -480,8 +510,8 @@ do_remove() {
     if command -v raspi-config >/dev/null && [ "$(raspi-config nonint get_overlay_conf 2>/dev/null)" = 0 ]; then
         raspi-config nonint do_overlayfs 1 && echo "  SD card protection: turned off again"
     fi
-    systemctl disable --now hubs-kiosk.service hubs-backend.service >/dev/null 2>&1 || true
-    rm -f "$UNITS/hubs-kiosk.service" "$UNITS/hubs-backend.service" /usr/local/bin/kiosk
+    systemctl disable --now hubs-kiosk.service hubs-backend.service hubs-cpu-speed.service >/dev/null 2>&1 || true
+    rm -f "$UNITS/hubs-kiosk.service" "$UNITS/hubs-backend.service" "$UNITS/hubs-cpu-speed.service" /usr/local/bin/kiosk
     rm -rf "$LIB" "$DEST"
     rm -f /etc/default/hubs-backend /etc/default/hubs-kiosk
     remove_splash

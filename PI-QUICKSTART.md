@@ -55,6 +55,13 @@ devices on the network. Other options, which can be combined:
 | `--hardware pi` | Uses the console's real hardware instead of pretend hardware (builds the hardware library during install). Only once the backend engineer's hardware code is ready; see HANDOFF.md |
 | `--protect` | Makes the SD card read-only from the next boot, so a power cut can't corrupt it. See "Protecting the SD card" below before using it |
 
+**Speed:** every install sets the browser to draw with the processor rather
+than the Pi's graphics chip (on the bench Pi Zero 2 W the graphics chip took
+0.5-1.3 s to paint each screen), and keeps the processor at full speed. Both
+are in `/etc/default/hubs-kiosk` and the `hubs-cpu-speed` service; `remove`
+undoes them. To see how quickly taps draw: use the screen for a minute, then
+`curl -s http://127.0.0.1:8000/api/app-log | grep -o '"tap [^"]*"'`.
+
 The mouse pointer is hidden on the kiosk. To show it (say, to demo with a
 mouse), set `KIOSK_CURSOR=show` in `/etc/default/hubs-kiosk` and run
 `kiosk restart`.
