@@ -464,6 +464,18 @@ document.addEventListener("alpine:init", function () {
         return this.lanes.filter(function (l) { return l.call && l.call.state === "ringing"; });
       },
 
+      /* The ringing lane that has waited longest: its wait timer is the
+         highlighted one. */
+      get nextLane() {
+        var best = null;
+        this.ringingLanes.forEach(function (l) {
+          if (l.health === "error") return;
+          var since = l.call.since || Infinity;
+          if (!best || since < (best.call.since || Infinity)) best = l;
+        });
+        return best;
+      },
+
       get callLane() {
         if (!this.call) return null;
         var id = this.call.lane;
@@ -838,6 +850,14 @@ document.addEventListener("alpine:init", function () {
           busy: "in a call on another console",
           held: "on hold. Tap to call back"
         }[this.laneState(lane)] || "");
+      },
+
+      /* How long a ringing or held lane has been waiting ("0:42"), for the
+         timer on its key; "" for any other lane. */
+      laneWait: function (lane) {
+        var st = this.laneState(lane);
+        if ((st !== "ringing" && st !== "held") || !lane.call.since) return "";
+        return this.elapsed(lane.call.since);
       },
 
       /* One touch: answer if ringing, otherwise place a call. Rejoining a held

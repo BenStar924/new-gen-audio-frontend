@@ -170,7 +170,7 @@ call always takes the whole screen, and a locked console always shows Locked.
 | View | Shown when | Who |
 | --- | --- | --- |
 | Locked | `login_required` and nobody logged in | Username (checked at once); the 10-key PIN pad appears once the name is valid. Lane lights, clock, and Answer buttons when `answer_without_pin` is on |
-| Main | Default | Lane grid: one big white button per lane with its number, and a round call light in the lane's colour with a phone icon inside, showing the call status (it pulses while ringing). No status text. One touch answers or calls |
+| Main | Default | Lane grid: one big white button per lane with its number, and a round call light in the lane's colour with a phone icon inside, showing the call status (it pulses while ringing). A ringing or held lane shows how long it has waited in its top corner; the longest-waiting ringing lane's timer is highlighted. One touch answers or calls |
 | Active call | `status.call` is set | Mute mic, Hold, volume, output, Hang up. A restricted call gets volume and Hang up only |
 | Troubleshooting | Masthead wrench | This console's heartbeats and codes; Download log, Help, Restart software. Master: the A2B chain diagram and Restart lane audio |
 | Help | Troubleshooting → Help | Manuals as page images (WPE has no PDF viewer) |
@@ -343,6 +343,16 @@ troubleshooting decision tree, shipped as Help pages, does the job.
 **Terminal.** Cog runs with no window manager, so the UI can't open a terminal
 window. The Developer screen's Terminal choice explains this. The backend has to
 provide it, either by switching to a VT with a getty or through SSH.
+
+## Tests
+
+Each runs on every push (`.github/workflows/ci.yml`):
+
+| Command | Checks |
+| --- | --- |
+| `python3 contract-test.py --bench ...` | The backend against API.md (run against `dev-server.py` in CI) |
+| `npm run test:screens` | Every screen fits every supported panel size, with 1, 6 and 15 lanes |
+| `npm run test:interactions` | Hang up's stray-tap guard, calls opening at the tap and refused calls going back, lane wait timers, the moving screensaver, and tap timing |
 
 ## Before shipping
 
