@@ -1,7 +1,7 @@
 # HUBS Audio console — API contract v2
 
 The interface between the console UI (`www/`) and the backend on the device.
-`dev-server.py` implements all of it, and `contract-test.py` checks a backend
+`dev-server.py` implements all of it (on pretend or real hardware, `hubs_hw/`), and `contract-test.py` checks a backend
 against it. When the test passes, the UI works.
 
 Built from the *HUBS Audio UI/UX Design KPI* (post-meeting revision). Anything

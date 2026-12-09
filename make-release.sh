@@ -9,7 +9,10 @@
 #   API.md              the API contract (v2), field by field
 #   PI-QUICKSTART.md    running it on the bench Pi for a demo
 #   contract-test.py    how to tell when the backend is done
-#   dev-server.py       reference backend in Python (the whole v2 contract)
+#   dev-server.py       the backend in Python (the whole v2 contract)
+#   hubs_hw/            its hardware layer: mock (demo) and pi (src/hardware)
+#   api-examples/       real requests and replies from it
+#   tools/              record-api-examples.py, build-libgpiod.sh
 #   src/, CMakeLists.txt, toolchain-pi.cmake
 #                       C hardware reference (API v1); builds from the unpacked folder
 #   README.md, VERSION, SHA256SUMS
@@ -34,7 +37,8 @@ STAGE="dist/$NAME"
 rm -rf "$STAGE" "dist/$NAME.tar.gz"
 mkdir -p "$STAGE"
 
-cp -R www deploy src "$STAGE/"
+cp -R www deploy src hubs_hw api-examples tools "$STAGE/"
+find "$STAGE" -name __pycache__ -prune -exec rm -rf {} +
 cp kiosk.sh contract-test.py dev-server.py HANDOFF.md API.md README.md PI-QUICKSTART.md \
    CMakeLists.txt toolchain-pi.cmake "$STAGE/"
 printf 'ui %s\napi %s\n' "$VERSION" "$API" > "$STAGE/VERSION"

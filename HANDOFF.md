@@ -2,9 +2,61 @@
 
 **Front end: UI v1.0.0 · API contract v2.**
 
-The front end is done. This file lists what the backend has to provide for it,
-in the order to build it, and how to tell when you're finished. The contract
-itself, field by field, is [API.md](API.md).
+The front end is done, and so is most of the backend: `dev-server.py`
+implements every rule of the API and passes the whole contract test. What is
+left is the hardware. The contract itself, field by field, is [API.md](API.md).
+
+## Start here: fill in the hardware
+
+The backend never touches a pin or a bus. Whenever something must happen in
+the real world it calls a **hardware object** (`hubs_hw/`), and the hardware
+reports what happened through `poll()`:
+
+| File | What it is |
+| --- | --- |
+| `hubs_hw/__init__.py` | The interface: every method, what it must do, and the rules (be quick, never raise for an ordinary failure, report faults as codes) |
+| `hubs_hw/mock.py` | Pretend hardware: the demo, the tests, a laptop. Records every call; `GET /api/sim/hardware` shows them |
+| `hubs_hw/pi.py` | **Your work.** The console's hardware through the C layer in `src/hardware`, built as `libhubshw.so`. What the C layer already does is wired up; the rest is marked `TODO(...)` |
+
+The TODOs in `pi.py`, roughly in order of value:
+
+1. **`TODO(lanes)`**: report lanes ringing and going quiet (`("lane", "lane-3", "ringing")`), and other consoles' calls as `busy`/`held`. Until then nothing rings on the real device.
+2. **`TODO(xvf3800)`**: the volume register (`hw_set_volume` in `src/hardware/i2c.c`) and the Engineering parameters.
+3. **`TODO(a2b)`**: routing lanes beyond the two-line mux (1-4), and restarting a lane's audio.
+4. **`TODO(audio-routing)`** and **`TODO(headset-detect)`**: speaker/headset switching, and offering the headset only while it's plugged in.
+5. **`TODO(master-link)`** and **`TODO(usb)`**: the Master Controller heartbeat, and mounting a USB drive for the log export.
+
+Each unfinished one reports itself honestly, as a fault code on the
+Troubleshooting screen, rather than pretending to work.
+
+**The loop:**
+
+```sh
+# on the Pi
+sudo apt install cmake libgpiod-dev
+cmake -S . -B build && cmake --build build --target hubshw
+python3 dev-server.py --hardware pi          # add --sim to still drive lanes from /demo
+python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468
+```
+
+On a laptop, `python3 dev-server.py` runs the same backend on the mock, and
+`tools/build-libgpiod.sh` builds libgpiod v2 where the distribution has only
+v1. CI builds the C layer and runs the contract test on `--hardware pi` too.
+
+To put it on the console at boot: `sudo ./deploy/autostart.sh install --hardware pi`
+(it builds `libhubshw.so` itself). PI-QUICKSTART.md has the rest.
+
+**Still the backend's job, beyond hardware:** keeping users, settings and
+Engineering values on disk (they're in memory now and reset on restart),
+the real engineering code, and the Master Controller link between consoles.
+
+## Writing your own backend instead
+
+If the team needs a different language or server, everything below still
+applies: it's the contract, in the order to build it. `api-examples/` has
+real request/reply pairs to compare against, the contract test prints your
+progress in this build order, and `autostart.sh install --backend "<command>"`
+runs your program in place of `dev-server.py`.
 
 ## The boundary
 
@@ -93,9 +145,11 @@ Each step makes more of the UI work, and you can watch it happen on the screen.
 
 ## Reference implementations
 
-- **`dev-server.py`**: all of API v2 in one Python file, with simulated
-  hardware. It's the easiest place to read what each endpoint does, including
-  every guard and error message.
+- **`dev-server.py`** + **`hubs_hw/`**: all of API v2 in one Python file, on
+  pretend or real hardware. It's the easiest place to read what each endpoint
+  does, including every guard and error message.
+- **`api-examples/`**: real exchanges with it, request and reply, recorded by
+  `tools/record-api-examples.py`.
 - **`src/`** (C, libmicrohttpd + libgpiod v2): implements the **old API v1**.
   Use it for the hardware side only: pin map, mute-first ordering, atomic
   config writes, and a traversal-safe static server. See README.

@@ -1,0 +1,14 @@
+{
+  "what": "Hang up",
+  "request": {
+    "method": "POST",
+    "path": "/api/call/hangup",
+    "body": {}
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  }
+}

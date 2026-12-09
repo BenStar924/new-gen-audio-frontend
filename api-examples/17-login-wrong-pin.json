@@ -1,0 +1,17 @@
+{
+  "what": "A wrong PIN",
+  "request": {
+    "method": "POST",
+    "path": "/api/login",
+    "body": {
+      "username": "Pat Admin",
+      "pin": "0000"
+    }
+  },
+  "reply": {
+    "status": 403,
+    "body": {
+      "error": "Incorrect username or PIN"
+    }
+  }
+}

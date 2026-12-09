@@ -1,0 +1,21 @@
+{
+  "what": "Log in",
+  "request": {
+    "method": "POST",
+    "path": "/api/login",
+    "body": {
+      "username": "Pat Admin",
+      "pin": "3333"
+    }
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "user": {
+        "name": "Pat Admin",
+        "role": "admin"
+      }
+    }
+  }
+}

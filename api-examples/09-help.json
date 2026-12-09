@@ -1,0 +1,31 @@
+{
+  "what": "The help manuals",
+  "request": {
+    "method": "GET",
+    "path": "/api/help"
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "docs": [
+        {
+          "id": "quick-start",
+          "title": "Quick start",
+          "pages": [
+            "/help/quick-start-1.svg",
+            "/help/quick-start-2.svg"
+          ]
+        },
+        {
+          "id": "troubleshooting",
+          "title": "Troubleshooting guide",
+          "pages": [
+            "/help/troubleshooting-1.svg",
+            "/help/troubleshooting-2.svg",
+            "/help/troubleshooting-3.svg"
+          ]
+        }
+      ]
+    }
+  }
+}

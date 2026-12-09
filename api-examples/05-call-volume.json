@@ -1,0 +1,16 @@
+{
+  "what": "Change the call volume",
+  "request": {
+    "method": "POST",
+    "path": "/api/call/volume",
+    "body": {
+      "value": 75
+    }
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  }
+}

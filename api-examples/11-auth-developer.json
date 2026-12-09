@@ -1,0 +1,17 @@
+{
+  "what": "Developer password",
+  "request": {
+    "method": "POST",
+    "path": "/api/auth",
+    "body": {
+      "scope": "developer",
+      "password": "9999"
+    }
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  }
+}

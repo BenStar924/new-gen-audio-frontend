@@ -17,15 +17,36 @@ jobs:
           node-version: "22"
       - name: Syntax
         run: |
-          python3 -m py_compile dev-server.py contract-test.py
+          python3 -m py_compile dev-server.py contract-test.py hubs_hw/*.py tools/record-api-examples.py
+          sh -n deploy/autostart.sh kiosk.sh tools/build-libgpiod.sh
           node --check www/app.js
-      - name: Contract test against the reference backend
+      - name: Contract test against the backend (mock hardware)
         run: |
           python3 dev-server.py 8000 &
           sleep 1
           python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468
       - name: Release package builds
         run: ./make-release.sh
+
+  hardware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The C hardware layer builds (warnings are errors)
+        run: |
+          tools/build-libgpiod.sh "$RUNNER_TEMP/gpiod"
+          PKG_CONFIG_PATH="$RUNNER_TEMP/gpiod/lib/pkgconfig" cmake -S . -B build
+          cmake --build build --target hubshw
+      - name: Contract test against the backend on the Pi hardware layer
+        # No console hardware on the runner: the layer reports it absent and
+        # the backend must still keep the whole contract.
+        run: |
+          python3 dev-server.py 8000 --hardware pi &
+          sleep 1
+          python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468
 
   screen-sizes:
     runs-on: ubuntu-latest

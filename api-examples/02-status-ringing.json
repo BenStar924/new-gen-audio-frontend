@@ -1,0 +1,138 @@
+{
+  "what": "Status with lane 2 ringing and lane 3 in a call on another console",
+  "request": {
+    "method": "GET",
+    "path": "/api/status"
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "api": 2,
+      "now": 1796832267.6710482,
+      "console": {
+        "id": "console-1",
+        "role": "master",
+        "i2c": true,
+        "a2b": true,
+        "master_link": true,
+        "next_call": {
+          "volume": 60,
+          "output": "speaker"
+        }
+      },
+      "devices": [
+        {
+          "id": "console-1",
+          "kind": "console",
+          "position": 0,
+          "health": "ok",
+          "codes": [],
+          "role": "master"
+        },
+        {
+          "id": "lane-1",
+          "kind": "lane",
+          "position": 1,
+          "health": "ok",
+          "codes": [],
+          "number": 1,
+          "name": "",
+          "color": "red",
+          "call": {
+            "state": "idle",
+            "since": null
+          }
+        },
+        {
+          "id": "lane-2",
+          "kind": "lane",
+          "position": 2,
+          "health": "ok",
+          "codes": [],
+          "number": 2,
+          "name": "",
+          "color": "orange",
+          "call": {
+            "state": "ringing",
+            "since": 1796832255.6690376
+          }
+        },
+        {
+          "id": "console-2",
+          "kind": "console",
+          "position": 3,
+          "health": "ok",
+          "codes": [],
+          "role": "operator"
+        },
+        {
+          "id": "lane-3",
+          "kind": "lane",
+          "position": 4,
+          "health": "ok",
+          "codes": [],
+          "number": 3,
+          "name": "",
+          "color": "amber",
+          "call": {
+            "state": "busy",
+            "since": 1796832227.6701007
+          }
+        },
+        {
+          "id": "lane-4",
+          "kind": "lane",
+          "position": 5,
+          "health": "ok",
+          "codes": [],
+          "number": 4,
+          "name": "",
+          "color": "yellow",
+          "call": {
+            "state": "idle",
+            "since": null
+          }
+        }
+      ],
+      "call": null,
+      "outputs": [
+        {
+          "id": "speaker",
+          "name": "Built-in speaker"
+        },
+        {
+          "id": "headset",
+          "name": "Headset"
+        }
+      ],
+      "session": {
+        "user": {
+          "name": "Hamilton Audio",
+          "role": "owner"
+        },
+        "login_required": false,
+        "last_user": "Hamilton Audio",
+        "pin_length": 4,
+        "autolock_minutes": 150
+      },
+      "sync": {
+        "pending": 0,
+        "total": 1
+      },
+      "service_panel": false,
+      "features": {
+        "answer_without_pin": false,
+        "customer_branding": false
+      },
+      "branding": {
+        "title": "",
+        "theme": {},
+        "brand": {
+          "base": "",
+          "shade": "base"
+        }
+      },
+      "message": ""
+    }
+  }
+}

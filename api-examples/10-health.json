@@ -1,0 +1,13 @@
+{
+  "what": "The kiosk watchdog's view (optional endpoint)",
+  "request": {
+    "method": "GET",
+    "path": "/api/health"
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ui_seen_ago": 0.0
+    }
+  }
+}

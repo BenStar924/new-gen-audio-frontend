@@ -1,0 +1,17 @@
+{
+  "what": "Name a lane",
+  "request": {
+    "method": "POST",
+    "path": "/api/settings/lane",
+    "body": {
+      "lane": "lane-1",
+      "name": "Drive Up Pharmacy"
+    }
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  }
+}

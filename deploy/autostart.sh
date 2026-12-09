@@ -8,6 +8,9 @@
 #     sudo ./deploy/autostart.sh install --screen 1024x600  # if the bottom is cut off
 #     sudo ./deploy/autostart.sh install --lean           # turn off services a console doesn't need
 #     sudo ./deploy/autostart.sh install --protect        # SD card read-only (power-cut safe)
+#     sudo ./deploy/autostart.sh install --hardware pi    # the console's real hardware
+#     sudo ./deploy/autostart.sh install --backend "/opt/x/mybackend --port 8000"
+#                                                         # your own backend instead
 #     sudo ./deploy/autostart.sh remove                   # undo all of it
 #
 # The backend is the reference backend (dev-server.py), for demos on the bench
@@ -42,12 +45,21 @@ DEMO_CONTROLS=0
 SPLASH=0
 LEAN=0
 PROTECT=0
+HARDWARE=""
+BACKEND_CMD=""
 SCREEN=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --demo-controls) DEMO_CONTROLS=1 ;;
         --splash) SPLASH=1 ;;
         --lean) LEAN=1 ;;
+        --hardware)
+            [ $# -gt 1 ] || die "--hardware needs a name: mock or pi"
+            HARDWARE=$2; shift
+            case "$HARDWARE" in mock|pi) ;; *) die "--hardware is mock or pi" ;; esac ;;
+        --backend)
+            [ $# -gt 1 ] || die "--backend needs the command that starts your backend"
+            BACKEND_CMD=$2; shift ;;
         --protect) PROTECT=1 ;;
         --screen)
             [ $# -gt 1 ] || die "--screen needs a size, e.g. --screen 1024x600"
@@ -184,8 +196,19 @@ Turn protection off, reboot, install, then turn it back on:
     # which package version was unpacked where.
     rm -rf "$DEST.new"
     mkdir -p "$DEST.new"
-    cp -R "$PKG/www" "$PKG/dev-server.py" "$DEST.new/"
+    cp -R "$PKG/www" "$PKG/dev-server.py" "$PKG/hubs_hw" "$DEST.new/"
     [ -f "$PKG/VERSION" ] && cp "$PKG/VERSION" "$DEST.new/"
+    if [ "$HARDWARE" = pi ]; then
+        # The C hardware layer (src/hardware), built here on the Pi.
+        echo "  building the hardware library (src/hardware)"
+        command -v cmake >/dev/null || apt-get install -y cmake >/dev/null
+        pkg-config --exists 'libgpiod >= 2.0' || apt-get install -y libgpiod-dev >/dev/null
+        cmake -S "$PKG" -B "$PKG/build" -DCMAKE_BUILD_TYPE=Release >/dev/null &&
+            cmake --build "$PKG/build" --target hubshw >/dev/null ||
+            die "the hardware library didn't build: run  cmake --build $PKG/build --target hubshw  to see why"
+        cp "$PKG/build/libhubshw.so" "$DEST.new/"
+        usermod -aG gpio,i2c,spi "$RUN_USER" 2>/dev/null || true
+    fi
     rm -rf "$DEST"
     mv "$DEST.new" "$DEST"
     echo "  copied the UI and backend to $DEST"
@@ -315,13 +338,25 @@ esac
 EOF
     chmod 0755 /usr/local/bin/kiosk
 
-    if [ ! -f /etc/default/hubs-backend ] || [ "$DEMO_CONTROLS" = 1 ]; then
-        if [ "$DEMO_CONTROLS" = 1 ]; then args="--host 0.0.0.0"; else args=""; fi
+    if [ ! -f /etc/default/hubs-backend ] || [ "$DEMO_CONTROLS" = 1 ] || [ -n "$HARDWARE" ]; then
+        args=""
+        [ "$DEMO_CONTROLS" = 1 ] && args="--host 0.0.0.0"
+        [ -n "$HARDWARE" ] && args="${args:+$args }--hardware $HARDWARE"
+        # The demo controls need the simulator, which real hardware turns off.
+        [ "$DEMO_CONTROLS" = 1 ] && [ "$HARDWARE" = pi ] && args="$args --sim"
         cat > /etc/default/hubs-backend <<EOF
 # Extra options for dev-server.py, e.g. --lanes 4, --login-required, --demo,
-# or --host 0.0.0.0 to open the demo controls (/demo) from another device.
+# --hardware pi (the console's real hardware), or --host 0.0.0.0 to open the
+# demo controls (/demo) from another device. After changing: kiosk restart
 BACKEND_ARGS="$args"
 EOF
+    fi
+    if [ -n "$BACKEND_CMD" ]; then
+        BACKEND_EXEC=$BACKEND_CMD
+        BACKEND_DESC="HUBS Audio backend"
+    else
+        BACKEND_EXEC="$PY $DEST/dev-server.py 8000 \$BACKEND_ARGS"
+        BACKEND_DESC="HUBS Audio backend (dev-server.py)"
     fi
 
     if [ ! -f /etc/default/hubs-kiosk ] || [ -n "$SCREEN" ]; then
@@ -339,16 +374,17 @@ EOF
     fi
 
     cat > "$UNITS/hubs-backend.service" <<EOF
-# HUBS Audio reference backend (dev-server.py): serves the UI and its API on
-# port 8000. Installed by deploy/autostart.sh.
+# HUBS Audio backend: serves the UI and its API on port 8000 (API.md).
+# Installed by deploy/autostart.sh; --backend replaces dev-server.py here.
 [Unit]
-Description=HUBS Audio backend (reference)
+Description=$BACKEND_DESC
 After=network.target
 
 [Service]
 User=$RUN_USER
 EnvironmentFile=-/etc/default/hubs-backend
-ExecStart=$PY $DEST/dev-server.py 8000 \$BACKEND_ARGS
+WorkingDirectory=$DEST
+ExecStart=$BACKEND_EXEC
 Restart=always
 RestartSec=2
 
@@ -458,5 +494,5 @@ do_remove() {
 case "$ACTION" in
     install) do_install ;;
     remove)  do_remove ;;
-    *)       sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *)       sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -18,7 +18,10 @@ new-gen-audio-frontend/
   HANDOFF.md            # START HERE if you are building the backend
   API.md                # the API contract, v2
   contract-test.py      # the contract as a test: passes = the UI works
-  dev-server.py         # reference backend in Python: all of API v2, no hardware
+  dev-server.py         # the backend in Python: all of API v2 (--hardware mock|pi)
+  hubs_hw/              # its hardware layer: mock (demo, tests) and pi (src/hardware)
+  api-examples/         # real requests and replies, recorded from dev-server.py
+  tools/                # record-api-examples.py, build-libgpiod.sh
   make-release.sh       # -> dist/hubs-audio-ui-<version>.tar.gz
   deploy/
     install.sh                      # puts the UI on the device, boots into it
@@ -350,7 +353,7 @@ Each runs on every push (`.github/workflows/ci.yml`):
 
 | Command | Checks |
 | --- | --- |
-| `python3 contract-test.py --bench ...` | The backend against API.md (run against `dev-server.py` in CI) |
+| `python3 contract-test.py --bench ...` | The backend against API.md, on the mock and on the Pi hardware layer (built in CI). Ends with progress in HANDOFF.md's build order |
 | `npm run test:screens` | Every screen fits every supported panel size, with 1, 6 and 15 lanes |
 | `npm run test:interactions` | Hang up's stray-tap guard, calls opening at the tap and refused calls going back, lane wait timers, the moving screensaver, and tap timing |
 

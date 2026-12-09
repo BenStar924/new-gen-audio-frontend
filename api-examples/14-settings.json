@@ -1,0 +1,125 @@
+{
+  "what": "Settings (Master only)",
+  "request": {
+    "method": "GET",
+    "path": "/api/settings"
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "lanes": [
+        {
+          "id": "lane-1",
+          "number": 1,
+          "name": "",
+          "color": "red"
+        },
+        {
+          "id": "lane-2",
+          "number": 2,
+          "name": "",
+          "color": "orange"
+        },
+        {
+          "id": "lane-3",
+          "number": 3,
+          "name": "",
+          "color": "amber"
+        },
+        {
+          "id": "lane-4",
+          "number": 4,
+          "name": "",
+          "color": "yellow"
+        }
+      ],
+      "consoles": [
+        {
+          "id": "console-1",
+          "position": 0,
+          "role": "master",
+          "outputs": [
+            {
+              "id": "speaker",
+              "name": "Built-in speaker"
+            },
+            {
+              "id": "headset",
+              "name": "Headset"
+            }
+          ],
+          "default_output": "speaker",
+          "default_volume": 60
+        },
+        {
+          "id": "console-2",
+          "position": 3,
+          "role": "operator",
+          "outputs": [
+            {
+              "id": "speaker",
+              "name": "Built-in speaker"
+            }
+          ],
+          "default_output": "speaker",
+          "default_volume": 60
+        }
+      ],
+      "site": {
+        "login_required": false,
+        "autolock_minutes": 150,
+        "pin_length": 4
+      },
+      "lane_colors": [
+        "red",
+        "orange",
+        "amber",
+        "yellow",
+        "lime",
+        "green",
+        "teal",
+        "cyan",
+        "sky",
+        "blue",
+        "indigo",
+        "violet",
+        "purple",
+        "magenta",
+        "pink",
+        "white"
+      ],
+      "users": [
+        {
+          "name": "Hamilton Audio",
+          "role": "owner",
+          "builtin": true
+        },
+        {
+          "name": "Alex Teller",
+          "role": "user",
+          "builtin": false
+        },
+        {
+          "name": "Sam Tech",
+          "role": "technician",
+          "builtin": false
+        },
+        {
+          "name": "Pat Admin",
+          "role": "admin",
+          "builtin": false
+        },
+        {
+          "name": "Jo Owner",
+          "role": "owner",
+          "builtin": false
+        },
+        {
+          "name": "Former Teller",
+          "role": "disabled",
+          "builtin": false
+        }
+      ]
+    }
+  }
+}

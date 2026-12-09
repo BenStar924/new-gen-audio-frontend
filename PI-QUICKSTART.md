@@ -52,6 +52,7 @@ devices on the network. Other options, which can be combined:
 | `--splash` | Hides the boot text: a navy HUBS Audio screen from power-on until the UI appears |
 | `--screen 1024x600` | Only if the bottom or right of the UI is cut off (see section 5) |
 | `--lean` | Turns off background services a console doesn't need (Windows file sharing, printing, modem manager), which free memory and keep the UI quick. `remove` turns them back on |
+| `--hardware pi` | Uses the console's real hardware instead of pretend hardware (builds the hardware library during install). Only once the backend engineer's hardware code is ready; see HANDOFF.md |
 | `--protect` | Makes the SD card read-only from the next boot, so a power cut can't corrupt it. See "Protecting the SD card" below before using it |
 
 The mouse pointer is hidden on the kiosk. To show it (say, to demo with a
@@ -113,7 +114,7 @@ cd ~/hubs-audio-ui-1.0.0
 python3 dev-server.py --host 0.0.0.0
 ```
 
-You should see `HUBS Audio mock backend (API v2) on http://0.0.0.0:8000`.
+You should see `HUBS Audio backend (API v2), mock hardware, on http://0.0.0.0:8000`.
 
 **Don't use `python3 -m http.server` for this UI.** It serves the pages but
 not the `/api` the UI needs, so the screen would show a red status light and

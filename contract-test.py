@@ -115,27 +115,65 @@ class Backend:
 
 # ---------------------------------------------------------------- reporting
 
+# The build order in HANDOFF.md, as the sections below report it. The
+# summary at the end shows where a backend under construction has got to.
+BUILD_STEPS = [
+    ("1", "Serve www/", "Static files"),
+    ("2", "GET /api/status", "GET /api/status"),
+    ("3", "Calls", "Calls"),
+    ("4-5", "Troubleshooting and Developer reads", "Other GET endpoints"),
+    ("6", "Engineering", "Engineering"),
+    ("7", "Settings", "Settings"),
+    ("8", "Login", "Session"),
+    ("all", "Rejecting malformed requests", "Malformed requests"),
+]
+
+
 class Report:
     def __init__(self):
         self.passed = 0
         self.failed = []
         self.skipped = []
+        self.current = None
+        self.by_section = {}            # title prefix -> [passed, failed, skipped]
 
     def section(self, title):
         print("\n" + title)
+        self.current = next((prefix for _, _, prefix in BUILD_STEPS if title.startswith(prefix)), title)
+        self.by_section.setdefault(self.current, [0, 0, 0])
+
+    def _count(self, i):
+        if self.current is not None:
+            self.by_section[self.current][i] += 1
 
     def check(self, name, ok, detail=""):
         if ok:
             self.passed += 1
+            self._count(0)
             print("  PASS  " + name)
         else:
             self.failed.append(name)
+            self._count(1)
             print("  FAIL  " + name + ("  -- " + detail if detail else ""))
         return ok
 
     def skip(self, name, why):
         self.skipped.append(name)
+        self._count(2)
         print("  SKIP  " + name + "  -- " + why)
+
+    def progress(self, bench):
+        print("\nProgress, in the build order of HANDOFF.md")
+        for step, what, prefix in BUILD_STEPS:
+            counts = self.by_section.get(prefix)
+            if counts is None:
+                verdict = "not checked" + ("" if bench else " (needs --bench)")
+            else:
+                passed, failed, skipped = counts
+                verdict = ("done" if not failed else "%d failing" % failed) + \
+                    ", %d/%d passing" % (passed, passed + failed) + \
+                    (", %d skipped" % skipped if skipped else "")
+            print("  %-4s %-38s %s" % (step, what, verdict))
 
 
 def is_bool(v):
@@ -923,6 +961,7 @@ def main():
         print("\ncannot reach the backend at %s: %s" % (args.url, exc))
         return 2
 
+    r.progress(args.bench)
     print("\n%d passed, %d failed, %d skipped" % (r.passed, len(r.failed), len(r.skipped)))
     if not args.bench:
         print("(read-only run; --bench also places a call and changes settings, on a bench system)")

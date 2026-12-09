@@ -1,0 +1,16 @@
+{
+  "what": "Answer the ringing lane",
+  "request": {
+    "method": "POST",
+    "path": "/api/call",
+    "body": {
+      "lane": "lane-2"
+    }
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  }
+}

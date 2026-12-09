@@ -1,0 +1,210 @@
+{
+  "what": "The Engineering parameters",
+  "request": {
+    "method": "GET",
+    "path": "/api/engineering"
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "expires_in": 599,
+      "groups": [
+        {
+          "id": "processing",
+          "label": "Voice processing"
+        },
+        {
+          "id": "levels",
+          "label": "Levels"
+        },
+        {
+          "id": "chip",
+          "label": "Audio chip"
+        }
+      ],
+      "params": [
+        {
+          "id": "noise_cancellation",
+          "group": "processing",
+          "scope": "console",
+          "type": "bool",
+          "label": "Noise cancellation",
+          "default": true,
+          "help": "Removes steady background noise (engines, wind) from the lane microphone."
+        },
+        {
+          "id": "noise_suppression",
+          "group": "processing",
+          "scope": "console",
+          "type": "enum",
+          "label": "Noise suppression strength",
+          "default": "medium",
+          "options": [
+            {
+              "id": "low",
+              "label": "Low"
+            },
+            {
+              "id": "medium",
+              "label": "Medium"
+            },
+            {
+              "id": "high",
+              "label": "High"
+            }
+          ],
+          "help": "Higher removes more noise but can make voices sound thin."
+        },
+        {
+          "id": "echo_cancellation",
+          "group": "processing",
+          "scope": "console",
+          "type": "bool",
+          "label": "Echo cancellation",
+          "default": true,
+          "help": "Stops the customer hearing themselves back through the lane speaker."
+        },
+        {
+          "id": "auto_gain",
+          "group": "processing",
+          "scope": "console",
+          "type": "bool",
+          "label": "Automatic gain",
+          "default": true,
+          "help": "Evens out quiet and loud voices."
+        },
+        {
+          "id": "mic_gain",
+          "group": "levels",
+          "scope": "console",
+          "type": "int",
+          "label": "Microphone gain",
+          "default": 0,
+          "min": -12,
+          "max": 12,
+          "step": 1,
+          "unit": "dB",
+          "help": "Applied before processing."
+        },
+        {
+          "id": "volume_limit",
+          "group": "levels",
+          "scope": "console",
+          "type": "int",
+          "label": "Call volume limit",
+          "default": 100,
+          "min": 50,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "help": "The highest call volume a teller can set on this console."
+        },
+        {
+          "id": "ring_volume",
+          "group": "levels",
+          "scope": "site",
+          "type": "int",
+          "label": "Ring volume",
+          "default": 70,
+          "min": 10,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "help": "How loud an incoming call rings, on every console."
+        },
+        {
+          "id": "beam_mode",
+          "group": "chip",
+          "scope": "console",
+          "type": "enum",
+          "label": "Microphone beam",
+          "default": "adaptive",
+          "options": [
+            {
+              "id": "fixed",
+              "label": "Fixed"
+            },
+            {
+              "id": "adaptive",
+              "label": "Adaptive"
+            }
+          ],
+          "help": "Adaptive follows the speaker; fixed points straight ahead."
+        }
+      ],
+      "consoles": [
+        {
+          "id": "console-1",
+          "role": "master",
+          "position": 0
+        },
+        {
+          "id": "console-2",
+          "role": "operator",
+          "position": 3
+        }
+      ],
+      "values": {
+        "site": {
+          "ring_volume": 70
+        },
+        "console-1": {
+          "noise_cancellation": true,
+          "noise_suppression": "medium",
+          "echo_cancellation": true,
+          "auto_gain": true,
+          "mic_gain": 0,
+          "volume_limit": 100,
+          "beam_mode": "adaptive"
+        },
+        "console-2": {
+          "noise_cancellation": true,
+          "noise_suppression": "medium",
+          "echo_cancellation": true,
+          "auto_gain": true,
+          "mic_gain": 0,
+          "volume_limit": 100,
+          "beam_mode": "adaptive"
+        }
+      },
+      "info": {
+        "console-1": [
+          {
+            "label": "Audio chip",
+            "value": "XVF3800 (placeholder)"
+          },
+          {
+            "label": "Chip firmware",
+            "value": "v0.0.0 (placeholder)"
+          },
+          {
+            "label": "A2B node",
+            "value": "0"
+          },
+          {
+            "label": "I2C link",
+            "value": "OK"
+          }
+        ],
+        "console-2": [
+          {
+            "label": "Audio chip",
+            "value": "XVF3800 (placeholder)"
+          },
+          {
+            "label": "Chip firmware",
+            "value": "v0.0.0 (placeholder)"
+          },
+          {
+            "label": "A2B node",
+            "value": "3"
+          },
+          {
+            "label": "I2C link",
+            "value": "OK"
+          }
+        ]
+      }
+    }
+  }
+}

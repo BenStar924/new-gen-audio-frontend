@@ -1,0 +1,16 @@
+{
+  "what": "A volume out of range is refused, never clamped",
+  "request": {
+    "method": "POST",
+    "path": "/api/call/volume",
+    "body": {
+      "value": 140
+    }
+  },
+  "reply": {
+    "status": 400,
+    "body": {
+      "error": "value must be 0-100"
+    }
+  }
+}

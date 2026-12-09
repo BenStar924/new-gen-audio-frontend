@@ -1,0 +1,16 @@
+{
+  "what": "Calling while already in a call",
+  "request": {
+    "method": "POST",
+    "path": "/api/call",
+    "body": {
+      "lane": "lane-1"
+    }
+  },
+  "reply": {
+    "status": 409,
+    "body": {
+      "error": "Already in a call"
+    }
+  }
+}

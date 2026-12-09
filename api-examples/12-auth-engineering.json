@@ -1,0 +1,18 @@
+{
+  "what": "Engineering code",
+  "request": {
+    "method": "POST",
+    "path": "/api/auth",
+    "body": {
+      "scope": "engineering",
+      "password": "2468"
+    }
+  },
+  "reply": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "expires_in": 600
+    }
+  }
+}
