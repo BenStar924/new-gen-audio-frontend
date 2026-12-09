@@ -14,8 +14,9 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 
-# libmicrohttpd: the embedded HTTP server (GNU project).
-pkg_check_modules(MHD REQUIRED libmicrohttpd)
+# libmicrohttpd: the embedded HTTP server (GNU project). Only the old v1 C
+# server needs it; the hardware library below doesn't.
+pkg_check_modules(MHD libmicrohttpd)
 
 # libgpiod v2. The v1 API is neither available on Raspberry Pi OS Trixie nor
 # compatible, so the version floor is enforced here rather than discovered as a
@@ -23,6 +24,23 @@ pkg_check_modules(MHD REQUIRED libmicrohttpd)
 # libgpiod-dev (headers, linker symlink, pkg-config metadata) is not:
 #     sudo apt install libgpiod-dev
 pkg_check_modules(GPIOD REQUIRED libgpiod>=2.0)
+
+# The hardware layer as a shared library, for the Python backend
+# (hubs_hw/pi.py loads it):  cmake --build build --target hubshw
+add_library(hubshw SHARED
+    src/hardware/gpio.c
+    src/hardware/i2c.c
+    src/hardware/spi.c
+)
+target_include_directories(hubshw PRIVATE src ${GPIOD_INCLUDE_DIRS})
+target_link_directories(hubshw PRIVATE ${GPIOD_LIBRARY_DIRS})
+target_link_libraries(hubshw PRIVATE ${GPIOD_LIBRARIES})
+install(TARGETS hubshw LIBRARY DESTINATION lib)
+
+if(NOT MHD_FOUND)
+    message(STATUS "libmicrohttpd not found: building the hardware library only")
+    return()
+endif()
 
 add_executable(operatorconsole
     src/main.c

@@ -1,29 +1,37 @@
 #!/usr/bin/env python3
-"""HUBS Audio console, mock backend, API v2.
+"""HUBS Audio console backend, API v2.
 
-The reference implementation of API.md. It serves www/ and implements the
-whole /api contract against in-memory state, with no hardware, so the UI can
-be developed and demoed on a laptop and the backend engineer can read what
-every endpoint does.
+It serves www/ and implements the whole /api contract (API.md): every rule
+the UI relies on, checked by contract-test.py. It never touches the hardware
+itself: it calls a hardware object (hubs_hw/), chosen with --hardware:
+
+    mock (default)  pretend hardware, for the demo, the tests and a laptop
+    pi              the console's real hardware, through src/hardware
+
+To build the real backend, fill in hubs_hw/pi.py; nothing in this file needs
+to change.
 
     python3 dev-server.py                          # http://127.0.0.1:8000
     python3 dev-server.py 8000 --lanes 12          # up to 16 devices in total
     python3 dev-server.py --role operator          # this console is an Operator
     python3 dev-server.py --login-required         # start at the Locked screen
     python3 dev-server.py --demo                   # lanes ring on their own
+    python3 dev-server.py --hardware pi            # on the console, real hardware
 
 A site is only fully observable with several consoles, a Master Controller and
 customers pressing call buttons. The /api/sim/* endpoints produce those states
 on demand: ringing, another console's call, faults, role changes, a missing USB
-drive, and so on. They are for development only. The real backend has none of
-them, and contract-test.py does not need them.
+drive, and so on. They exist only with the mock hardware (or with --sim), and
+contract-test.py does not need them.
 
 Mock credentials: developer password 9999. Users (name / PIN / role):
 Alex Teller / 1111 / user, Sam Tech / 2222 / technician,
 Pat Admin / 3333 / admin, Jo Owner / 4444 / owner,
 Former Teller / 5555 / disabled.
 
-This is a development tool. It is not deployed to the device.
+Kept in memory for now: users, settings and engineering values reset when
+the backend restarts. Saving them to disk is part of the real backend's work
+(see HANDOFF.md).
 """
 
 import argparse
@@ -32,9 +40,13 @@ import hashlib
 import json
 import os
 import random
+import signal
+import sys
 import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+import hubs_hw
 
 WWW_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www")
 
@@ -348,6 +360,101 @@ def worst(codes):
     return "error" if "error" in sev else "warning" if "warning" in sev else "ok"
 
 
+# ---------------------------------------------------------------- hardware
+
+HW = None          # the hubs_hw object, set in main()
+
+
+class Site:
+    """What the hardware may read of the backend's state (hubs_hw.Hardware)."""
+
+    @property
+    def state(self):
+        return state
+
+    @property
+    def console_id(self):
+        return state["console_id"]
+
+    def lanes(self):
+        return [{"id": l["id"], "number": l["number"]} for l in lanes()]
+
+
+def set_device_codes(device, codes, source):
+    """Replace the codes `source` ("hardware") last put on a device, keeping
+    the rest (such as a lane audio restart in progress)."""
+    key = "codes_from_" + source
+    previous = set(device.get(key, []))
+    device["codes"] = [c for c in device["codes"] if c.get("code") not in previous] + list(codes)
+    device[key] = [c.get("code") for c in codes]
+    device["health"] = worst(device["codes"])
+
+
+def sync_outputs(outputs):
+    """This console's connected outputs changed (a headset plugged in or
+    out). A call on an output that's gone falls back to the speaker."""
+    mine = me()
+    speaker = {"id": "speaker", "name": "Built-in speaker"}
+    outs = [speaker] + [o for o in outputs if isinstance(o, dict) and o.get("id") not in (None, "speaker")]
+    if outs == mine["outputs"]:
+        return
+    mine["outputs"] = outs
+    ids = [o["id"] for o in outs]
+    if state["call"] and state["call"]["output"] not in ids:
+        state["call"]["output"] = "speaker"
+        HW.set_output("speaker")
+    if mine["default_output"] not in ids:
+        mine["default_output"] = "speaker"
+
+
+def apply_hardware():
+    """Take in what the hardware reports: events, outputs, heartbeats."""
+    for event in HW.poll() or []:
+        kind = event[0]
+        if kind == "lane":
+            _, lane_id, st = event
+            lane = find_device(lane_id)
+            if not lane or lane["kind"] != "lane" or st not in ("idle", "ringing", "busy", "held"):
+                log("Hardware sent a bad lane event: %r" % (event,), "warn")
+                continue
+            if state["call"] and state["call"]["lane"] == lane_id:
+                continue                    # our own call: we know its state
+            if lane["call"]["state"] != st:
+                lane["call"] = {"state": st, "since": time.time() if st != "idle" else None}
+        elif kind == "codes":
+            _, device_id, codes = event
+            device = find_device(device_id)
+            if device and isinstance(codes, list):
+                set_device_codes(device, codes, "hardware")
+        else:
+            log("Hardware sent an unknown event: %r" % (event,), "warn")
+    outs = HW.outputs()
+    if outs is not None:
+        sync_outputs(outs)
+    links = HW.heartbeats()
+    for key in ("i2c", "a2b", "master_link"):
+        if links and isinstance(links.get(key), bool):
+            state[key] = links[key]
+
+
+def hardware_loop():
+    while True:
+        time.sleep(0.1)
+        with LOCK:
+            try:
+                apply_hardware()
+            except Exception as exc:        # a hardware bug must not stop the backend
+                log("Hardware poll failed: %s" % exc, "error")
+
+
+def apply_all_engineering():
+    for c in consoles():
+        for pid, value in c["engineering"].items():
+            HW.apply_engineering(c["id"], pid, value)
+    for pid, value in state["engineering_site"].items():
+        HW.apply_engineering(None, pid, value)
+
+
 def status_payload():
     tick()
     now = time.time()
@@ -480,6 +587,7 @@ def require_settings(capability="settings"):
 
 def end_call(new_state):
     call = state["call"]
+    HW.disconnect()
     lane = find_device(call["lane"])
     if lane:
         lane["call"] = {"state": new_state, "since": time.time() if new_state == "held" else None}
@@ -507,12 +615,13 @@ def cmd_call(body):
     if st == "active":
         raise Conflict("Already in a call")
     mine = me()
-    outputs = [o["id"] for o in mine["outputs"]]
+    volume, output = mine["call_volume"], start_output(mine)
+    if not HW.connect_lane(lane["id"], lane["number"], volume, output, True):
+        HW.disconnect()
+        raise Conflict("Couldn't connect the audio to %s" % lane_label(lane))
     lane["call"] = {"state": "active", "since": time.time()}
     state["call"] = {"lane": lane["id"], "since": time.time(), "mic_muted": False,
-                     "volume": mine["call_volume"],
-                     "output": start_output(mine),
-                     "restricted": restricted}
+                     "volume": volume, "output": output, "restricted": restricted}
     log("%s %s" % ("Answered" if st == "ringing" else "Called", lane_label(lane)))
     return {}
 
@@ -538,11 +647,13 @@ def dispatch(path, body):
     if path == "/api/call/mic":
         muted = need(body, "muted", "bool")
         require_call()["mic_muted"] = muted
+        HW.set_mic(not muted)
         return {}
     if path == "/api/call/volume":
         value = need_pct(body, "value")
         require_call()["volume"] = value
         me()["call_volume"] = value         # carried into the next call
+        HW.set_volume(value)
         return {}
     if path == "/api/call/output":
         out = need(body, "id", "str")
@@ -551,6 +662,7 @@ def dispatch(path, body):
             raise BadRequest("That audio output isn't connected")
         call["output"] = out
         me()["call_output"] = out           # carried into the next call
+        HW.set_output(out)
         return {}
 
     # ---- session
@@ -586,9 +698,10 @@ def dispatch(path, body):
         mine["call_volume"], mine["call_output"] = mine["default_volume"], mine["default_output"]
         return {}
     if path == "/api/logs/export":
-        if not state["usb"]:
-            raise Conflict("No USB drive found. Insert one and try again.")
         name = "hubs-%s-log-%s.txt" % (state["console_id"], time.strftime("%Y%m%d-%H%M%S"))
+        text = "".join("%s %-5s %s %s\n" % (e["t"], e["level"], e["device"], e["text"]) for e in ops_log)
+        if not HW.export_logs(name, text):
+            raise Conflict("No USB drive found. Insert one and try again.")
         log("Log exported to %s" % name)
         return {"file": name}
 
@@ -603,6 +716,8 @@ def dispatch(path, body):
             raise BadRequest("no such lane")
         if state["call"] and state["call"]["lane"] == lane["id"]:
             end_call("idle")
+        if not HW.restart_lane_audio(lane["id"], lane["number"]):
+            raise Conflict("Couldn't restart audio on %s" % lane_label(lane))
         lane["call"] = {"state": "idle", "since": None}
         lane["codes"] = [c for c in lane["codes"] if c["code"] != "AUDIO-RESTART"] + [
             {"code": "AUDIO-RESTART", "severity": "warning", "text": "Audio restarting"}]
@@ -647,9 +762,11 @@ def dispatch(path, body):
             if not c or c["kind"] != "console":
                 raise BadRequest("no such console")
             c["engineering"][param["id"]] = value
+            HW.apply_engineering(c["id"], param["id"], value)
             log("Engineering: %s on %s set to %r" % (param["id"], c["id"], value))
         else:
             state["engineering_site"][param["id"]] = value
+            HW.apply_engineering(None, param["id"], value)
             log("Engineering: %s set to %r for the site" % (param["id"], value))
         mark_sync()
         return {}
@@ -660,9 +777,13 @@ def dispatch(path, body):
             if not c or c["kind"] != "console":
                 raise BadRequest("no such console")
             c["engineering"] = engineering_defaults("console")
+            for pid, value in c["engineering"].items():
+                HW.apply_engineering(c["id"], pid, value)
             log("Engineering: %s restored to defaults" % c["id"])
         else:
             state["engineering_site"] = engineering_defaults("site")
+            for pid, value in state["engineering_site"].items():
+                HW.apply_engineering(None, pid, value)
             log("Engineering: site values restored to defaults")
         mark_sync()
         return {}
@@ -804,6 +925,7 @@ def dispatch(path, body):
                 c["call_output"], c["call_volume"] = out, vol
                 c["engineering"] = dict(eng)
         state["engineering_site"] = dict(snap["engineering_site"])
+        apply_all_engineering()
         users[:] = copy.deepcopy(snap["users"])
         state["login_required"], state["autolock_minutes"] = snap["site"]
         log("Configuration restored")
@@ -827,10 +949,16 @@ def dispatch(path, body):
         return {}
 
     # ---- simulation (development only; not part of the contract)
-    if path.startswith("/api/sim/"):
+    if path.startswith("/api/sim/") and sim_enabled():
         return dispatch_sim(path[len("/api/sim/"):], body)
 
     return None
+
+
+def sim_enabled():
+    """The simulator drives pretend hardware. With real hardware it would
+    fake lanes ringing, so it's off unless asked for (--sim, bench only)."""
+    return HW.name == "mock" or ARGS.sim
 
 
 def dispatch_sim(name, body):
@@ -843,18 +971,17 @@ def dispatch_sim(name, body):
             if st not in ("idle", "ringing", "busy", "held"):
                 raise BadRequest("bad state")
             if state["call"] and state["call"]["lane"] == lane["id"]:
+                HW.disconnect()
                 state["call"] = None
             lane["call"] = {"state": st, "since": time.time() - body.get("ago", 0) if st != "idle" else None}
         if "codes" in body:
-            lane["codes"] = need(body, "codes", "list")
-            lane["health"] = worst(lane["codes"])
+            set_device_codes(lane, need(body, "codes", "list"), "sim")
         return {}
     if name == "device":
         d = find_device(need(body, "device", "str"))
         if not d:
             raise BadRequest("no such device")
-        d["codes"] = need(body, "codes", "list")
-        d["health"] = worst(d["codes"])
+        set_device_codes(d, need(body, "codes", "list"), "sim")
         return {}
     if name == "console":
         for key in ("i2c", "a2b", "master_link"):
@@ -878,15 +1005,7 @@ def dispatch_sim(name, body):
                 mine["role"] = "master"
         return {}
     if name == "outputs":
-        outs = need(body, "outputs", "list")
-        mine = me()
-        mine["outputs"] = [{"id": "speaker", "name": "Built-in speaker"}] + [
-            o for o in outs if isinstance(o, dict) and o.get("id") != "speaker"]
-        ids = [o["id"] for o in mine["outputs"]]
-        if state["call"] and state["call"]["output"] not in ids:
-            state["call"]["output"] = "speaker"
-        if mine["default_output"] not in ids:
-            mine["default_output"] = "speaker"
+        sync_outputs(need(body, "outputs", "list"))
         return {}
     if name == "features":
         for key in ("answer_without_pin", "customer_branding"):
@@ -916,7 +1035,10 @@ def dispatch_sim(name, body):
                 state["last_user"] = u["name"]
         return {}
     if name == "reset":
+        if state.get("call"):
+            HW.disconnect()
         reset_site(ARGS)
+        apply_all_engineering()
         return {}
     raise BadRequest("unknown simulation")
 
@@ -1008,6 +1130,9 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
                 return self.send_json(engineering_payload())
             if path == "/api/app-log":
                 return self.send_json({"entries": list(app_log)})
+            if path == "/api/sim/hardware" and sim_enabled():
+                # The hardware calls each tap made (mock hardware only).
+                return self.send_json({"hardware": HW.name, "calls": list(getattr(HW, "calls", []))})
             if path == "/api/help":
                 return self.send_json(help_index())
             if path.startswith("/help/") and path.endswith(".svg"):
@@ -1040,7 +1165,9 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
             return self.send_json({"error": "unknown endpoint"}, status=404)
         reply = {"ok": True}
         reply.update(result)
-        return self.send_json(reply)
+        self.send_json(reply)
+        if path == "/api/reboot":
+            HW.restart_software()
 
     def send_json(self, payload, status=200):
         self.send_bytes(json.dumps(payload).encode("utf-8"), "application/json", status)
@@ -1201,6 +1328,11 @@ def main():
                     help="this console's role (default master)")
     ap.add_argument("--login-required", action="store_true", help="start at the Locked screen")
     ap.add_argument("--demo", action="store_true", help="lanes ring on their own")
+    ap.add_argument("--hardware", default="mock",
+                    help="the hardware: mock (default; pretend) or pi (the console's own, "
+                         "through src/hardware; see hubs_hw/pi.py)")
+    ap.add_argument("--sim", action="store_true",
+                    help="keep the /api/sim simulator (and /demo) with real hardware; bench only")
     ap.add_argument("--host", default="127.0.0.1",
                     help="address to listen on (default 127.0.0.1; 0.0.0.0 lets a laptop or phone "
                          "on the same network open the demo controls at /demo)")
@@ -1210,7 +1342,12 @@ def main():
     if ARGS.consoles < 1 or ARGS.lanes < 1:
         raise SystemExit("need at least one lane and one console")
 
+    global HW
+    HW = hubs_hw.load(ARGS.hardware)
     reset_site(ARGS)
+    HW.start(Site())
+    apply_all_engineering()
+    threading.Thread(target=hardware_loop, daemon=True).start()
     if ARGS.demo:
         threading.Thread(target=demo_loop, daemon=True).start()
 
@@ -1219,7 +1356,8 @@ def main():
     # requests.
     ThreadingHTTPServer.daemon_threads = True
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), ConsoleHandler)
-    print("HUBS Audio mock backend (API v%d) on http://%s:%d" % (API_VERSION, ARGS.host, ARGS.port))
+    print("HUBS Audio backend (API v%d), %s hardware, on http://%s:%d" % (
+        API_VERSION, HW.name, ARGS.host, ARGS.port))
     print("  %d lanes, %d consoles, this console is the %s%s%s" % (
         len(lanes()), len(consoles()), me()["role"],
         ", login required" if ARGS.login_required else "",
@@ -1231,10 +1369,16 @@ def main():
               "them from a laptop or phone)" % ARGS.port)
     else:
         print("  demo controls: http://<this device's address>:%d/demo" % ARGS.port)
+    # systemd stops the service with SIGTERM: leave the hardware safe
+    # (amplifier muted, mic off) on that as well as on Ctrl+C.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopped.")
+    finally:
+        with LOCK:
+            HW.stop()
 
 
 if __name__ == "__main__":
