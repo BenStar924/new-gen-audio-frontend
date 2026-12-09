@@ -66,7 +66,6 @@
         }
       ],
       "site": {
-        "login_required": false,
         "autolock_minutes": 150,
         "pin_length": 4
       },

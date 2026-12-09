@@ -463,8 +463,8 @@ def check_reads(b, r, s):
                     all("noise_cancellation" not in x for x in cons if isinstance(x, dict)),
                     "settings.consoles still carries noise_cancellation")
             site = cfg.get("site")
-            r.check("settings.site is {login_required, autolock_minutes, pin_length: 4}",
-                    isinstance(site, dict) and is_bool(site.get("login_required"))
+            r.check("settings.site is {autolock_minutes, pin_length: 4} (login is on Engineering)",
+                    isinstance(site, dict) and "login_required" not in site
                     and is_int(site.get("autolock_minutes")) and site.get("pin_length") == 4, "got %r" % site)
             r.check("settings.lane_colors is the 16 lane colours", cfg.get("lane_colors") == LANE_COLORS,
                     "got %r" % cfg.get("lane_colors"))
@@ -745,7 +745,8 @@ def check_settings(b, r):
 
     for body, what in (({"autolock_minutes": 14}, "auto-lock 14 min"),
                        ({"autolock_minutes": 481}, "auto-lock 481 min"),
-                       ({"login_required": "no"}, "login_required as a string")):
+                       ({"login_required": "no"}, "login_required as a string"),
+                       ({"login_required": True}, "login_required (switched on Engineering only)")):
         st, res = b.post("/api/settings/site", body)
         expect(r, "site setting with %s -> 400" % what, st, res, 400)
     try:
@@ -820,6 +821,11 @@ def param_value_ok(p, v):
     return False
 
 
+def values_site_is_bool(e, pid):
+    site = (e.get("values") or {}).get("site") if isinstance(e.get("values"), dict) else None
+    return isinstance(site, dict) and is_bool(site.get(pid))
+
+
 def check_engineering(b, r, args):
     r.section("Engineering (bench: values are put back; defaults are never restored)")
     s = b.status()
@@ -868,6 +874,12 @@ def check_engineering(b, r, args):
                 bad.append(p.get("id") if isinstance(p, dict) else repr(p))
         r.check("params are well-formed (id, label, group, scope, type, valid default)",
                 isinstance(params, list) and not bad, "bad: %r" % bad)
+        login = next((p for p in params or [] if isinstance(p, dict) and p.get("id") == "login_required"), None)
+        r.check("login is switched here: a site-wide bool param login_required",
+                isinstance(login, dict) and login.get("scope") == "site" and login.get("type") == "bool"
+                and values_site_is_bool(e, "login_required") and
+                e["values"]["site"]["login_required"] == (s.get("session") or {}).get("login_required"),
+                "got %r" % login)
         cons = [c.get("id") for c in e.get("consoles") or [] if isinstance(c, dict)]
         status_cons = [d.get("id") for d in s.get("devices") or [] if isinstance(d, dict) and d.get("kind") == "console"]
         r.check("engineering.consoles are the consoles in status", sorted(cons) == sorted(status_cons),
@@ -919,6 +931,20 @@ def check_engineering(b, r, args):
                 r.check("the new value reads back", ((e2 or {}).get("values") or {}).get(console_id, {}).get(p["id"]) == (not old), "")
             finally:
                 b.post("/api/engineering/param", {"param": p["id"], "value": old, "console": console_id})
+
+        # Login on and off from here (only when it's off, and put back).
+        if (s.get("session") or {}).get("login_required") is False and login:
+            try:
+                st, res = b.post("/api/engineering/param", {"param": "login_required", "value": True})
+                expect(r, "require login from Engineering -> 200", st, res, 200)
+                r.check("status.session.login_required follows",
+                        (b.status().get("session") or {}).get("login_required") is True, "")
+            finally:
+                b.post("/api/engineering/param", {"param": "login_required", "value": False})
+            sess = b.status().get("session") or {}
+            r.check("login off again: back to the built-in user",
+                    sess.get("login_required") is False and (sess.get("user") or {}).get("name") == BUILTIN_USER,
+                    "got %r" % sess)
     finally:
         st, res = b.post("/api/engineering/lock", {})
         expect(r, "engineering lock -> 200", st, res, 200)

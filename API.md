@@ -52,6 +52,10 @@ page doesn't unlock it. When `login_required` is false (the MVP default), every
 console is permanently logged in as the built-in **Hamilton Audio** user
 (`owner`), there's no Locked screen, and auto-lock doesn't run.
 
+**Login is switched on and off on the Engineering screen only**, as the
+site-wide Engineering parameter `login_required` (see Engineering). Settings
+can't change it.
+
 A locked console stays fully on the A2B chain: lanes still ring, and it still
 takes calls.
 
@@ -225,7 +229,7 @@ the `settings` capability (`manage_users` for the user endpoints).
   "consoles": [ { "id": "console-1", "position": 0, "role": "master",
                   "outputs": [ { "id": "speaker", "name": "Built-in speaker" } ],
                   "default_output": "speaker", "default_volume": 60 } ],
-  "site":     { "login_required": false, "autolock_minutes": 150, "pin_length": 4 },
+  "site":     { "autolock_minutes": 150, "pin_length": 4 },
   "users":    [ { "name": "Hamilton Audio", "role": "owner", "builtin": true } ],
   "lane_colors": [ "red", "orange", "..." ]
 }
@@ -237,7 +241,7 @@ the `settings` capability (`manage_users` for the user endpoints).
 | --- | --- | --- |
 | `POST /api/settings/lane` | `{"lane", "number"?, "color"?, "name"?}` | `number` must be 1–16 and not used by another lane, and `color` must be a lane-color id; otherwise `400`. `name` is any text up to 24 characters after trimming, with no control characters, otherwise `400`; `""` goes back to the default "Lane N". `409` for `number` or `color` when `service_panel` is on; names are always the site's own |
 | `POST /api/settings/console` | `{"console", "default_output"?, "default_volume"?}` | Per-console defaults, set centrally: what a console starts with after a restart. Setting one also changes that console's current call volume or output straight away. `default_output` must be one of that console's `outputs`. Noise cancellation and other audio tuning are on the Engineering screen, not here |
-| `POST /api/settings/site` | `{"login_required"?, "autolock_minutes"?}` | Auto-lock takes 15–480 minutes. Turning login off signs the console in as Hamilton Audio |
+| `POST /api/settings/site` | `{"autolock_minutes"}` | Auto-lock takes 15–480 minutes. `login_required` here is refused (`400`): login is switched on the Engineering screen |
 | `POST /api/users` | `{"name", "pin", "role"}` | Creates a user. The name must be unique (case-insensitive), the PIN exactly 4 digits, and the role one of `user`, `technician`, `admin`, `owner`. `409` if the name already exists |
 | `POST /api/users/update` | `{"name", "role"?, "pin"?}` | Changes a role (`disabled` included) or resets a PIN. The built-in user can't be changed (`409`). Nothing is ever deleted |
 | `POST /api/config/save` | `{}` | Backs up **everything**: lanes, per-console values, users, and every engineering value. Answers `{"ok": true, "file": "..."}`. **Transport (open)**; A2B SPI is one candidate |
@@ -316,6 +320,13 @@ The fields:
 | `POST /api/engineering/param` | `{"param", "value", "console"?}` | Sets one value. `console` is required for a console-scoped parameter. `400` for an unknown parameter or console, the wrong type, an `int` out of range or off its `step`, or an `enum` value that isn't an option. **Reject, never clamp.** Report propagation in `status.sync` |
 | `POST /api/engineering/defaults` | `{"console"?}` | Puts that console's parameters back to their defaults, or the site's without `console` |
 | `POST /api/engineering/lock` | `{}` | Ends the unlock. The UI sends it on leaving the screen |
+
+**Login lives here.** The list always includes `login_required` (group
+`access`, scope `site`, type `bool`): the only way to turn login on or off.
+Setting it `true` is refused (`409`) until a non-built-in admin or owner
+account exists; setting it `false` signs every console in as Hamilton Audio.
+`status.session.login_required` follows it.
+
 
 ## Kiosk watchdog (optional)
 

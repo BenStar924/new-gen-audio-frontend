@@ -20,6 +20,10 @@
         {
           "id": "chip",
           "label": "Audio chip"
+        },
+        {
+          "id": "access",
+          "label": "Login"
         }
       ],
       "params": [
@@ -130,6 +134,15 @@
             }
           ],
           "help": "Adaptive follows the speaker; fixed points straight ahead."
+        },
+        {
+          "id": "login_required",
+          "group": "access",
+          "scope": "site",
+          "type": "bool",
+          "label": "Require login",
+          "default": false,
+          "help": "Name and 4-digit PIN on every console. Needs an admin or owner account first."
         }
       ],
       "consoles": [
@@ -146,7 +159,8 @@
       ],
       "values": {
         "site": {
-          "ring_volume": 70
+          "ring_volume": 70,
+          "login_required": false
         },
         "console-1": {
           "noise_cancellation": true,

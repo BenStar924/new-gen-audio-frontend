@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "api": 2,
-      "now": 1796832267.6736517,
+      "now": 1796845534.2474792,
       "console": {
         "id": "console-1",
         "role": "master",
@@ -54,7 +54,7 @@
           "color": "orange",
           "call": {
             "state": "active",
-            "since": 1796832267.672581
+            "since": 1796845534.2462866
           }
         },
         {
@@ -76,7 +76,7 @@
           "color": "amber",
           "call": {
             "state": "busy",
-            "since": 1796832227.6701007
+            "since": 1796845494.2424767
           }
         },
         {
@@ -96,7 +96,7 @@
       ],
       "call": {
         "lane": "lane-2",
-        "since": 1796832267.6725817,
+        "since": 1796845534.2462873,
         "mic_muted": false,
         "volume": 60,
         "output": "speaker",

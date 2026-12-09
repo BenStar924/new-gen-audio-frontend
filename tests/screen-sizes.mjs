@@ -77,7 +77,7 @@ async function layoutProblems(page) {
     const W = window.innerWidth, H = window.innerHeight;
     const describe = (el) => el.getAttribute("aria-label") || el.dataset.testid ||
       (el.textContent || "").trim().slice(0, 30) || el.tagName;
-    document.querySelectorAll("header, footer, main").forEach((box) => {
+    document.querySelectorAll("aside, main").forEach((box) => {
       if (getComputedStyle(box).display === "none") return;
       const r = box.getBoundingClientRect();
       if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) {

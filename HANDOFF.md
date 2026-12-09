@@ -134,8 +134,9 @@ Each step makes more of the UI work, and you can watch it happen on the screen.
    audio team's.
 7. **Settings (Master only)**: `GET /api/settings`, then the `/api/settings/*`,
    `/api/users*`, and `/api/config/*` commands, plus `status.sync`.
-8. **Login**: `login_required: true`, `/api/login/check`, `/api/login`, and
-   `/api/lock`.
+8. **Login**: `login_required: true` (switched by the Engineering parameter
+   `login_required`, never from Settings), `/api/login/check`, `/api/login`,
+   and `/api/lock`.
 9. **Master Controller integration**: roles, the other consoles' lanes as
    `busy`/`held`, and ringing on every console.
 

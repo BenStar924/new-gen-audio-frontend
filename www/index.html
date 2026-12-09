@@ -14,70 +14,47 @@
      backend state in app.js; see API.md for the contract behind it.
      Taps bind to pointerup (click is unreliable under WPE) with .throttle as
      the duplicate-event guard. -->
-<body x-data="hubsConsole" x-cloak class="flex flex-col h-full">
+<body x-data="hubsConsole" x-cloak class="flex h-full">
 
-  <!-- ============================ MASTHEAD ============================ -->
-  <header class="flex items-center justify-between gap-3 px-3 py-1 bg-navy shrink-0 h-16">
-    <div class="flex items-center gap-3 shrink-0">
-      <!-- The Hamilton mark is ALWAYS Hamilton navy on a white plate: a brand
-           asset, not chrome, so no theme can repaint it (literal hex on
-           purpose). A long press here opens the hidden Developer entry, on the
-           Locked and Troubleshooting screens only. -->
-      <div class="relative shrink-0 w-11 h-11"
-           x-on:pointerdown="logoPressStart()" x-on:pointerup="logoPressEnd()"
-           x-on:pointercancel="logoPressEnd()" x-on:pointerleave="logoPressEnd()">
-        <svg class="w-11 h-11" viewBox="0 0 48 48" aria-hidden="true">
-          <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
-          <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
-        </svg>
-        <!-- Master Console cue: subtle and non-text, for technicians, not
-             tellers. Placeholder look; the final one is open. -->
-        <span x-show="isMaster" aria-label="Master console" data-testid="master-cue"
-              class="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-navy-tint"></span>
-      </div>
-      <div class="leading-none min-w-0">
-        <h1 class="text-lg font-extrabold tracking-[0.1em] text-onchrome truncate" x-text="title">HUBS Audio</h1>
-        <p class="mt-1 text-[8px] font-bold tracking-[0.22em] text-navy-tint">HAMILTON BY GUNNEBO</p>
-      </div>
-    </div>
+  <!-- ============================== RAIL ==============================
+       A narrow strip on the left, in place of a masthead, so the lanes get
+       the whole height. The Hamilton mark is ALWAYS Hamilton navy on a white
+       plate: a brand asset, not chrome, so no theme can repaint it (literal
+       hex on purpose).
+       Tap it: the menu (Troubleshoot and Settings, icons only). The rail is
+       on the lanes screen only; every other screen has the full width. -->
+  <aside x-show="view === 'main'" class="relative z-40 flex flex-col items-center gap-3 shrink-0 w-16 py-2.5" data-testid="rail">
+    <button type="button" class="logo-button relative shrink-0 w-11 h-11 rounded-[11px]" aria-label="Menu"
+            data-testid="menu-button" :aria-expanded="menuOpen ? 'true' : 'false'"
+            x-on:pointerup.prevent.throttle.250ms="menuOpen = !menuOpen">
+      <svg class="w-11 h-11" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
+        <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
+      </svg>
+      <!-- Master Console cue: subtle and non-text, for technicians, not
+           tellers. Placeholder look; the final one is open. -->
+      <span x-show="isMaster" aria-label="Master console" data-testid="master-cue"
+            class="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-navy-tint"></span>
+    </button>
+    <!-- The menu: icons only, dropping down under the H. -->
+    <nav x-show="menuOpen" class="flex flex-col items-center gap-2" aria-label="Menu" data-testid="menu">
+      <button type="button" class="btn rail-btn" aria-label="Troubleshooting"
+              x-show="can('troubleshooting')" x-on:pointerup.prevent.throttle.250ms="go('troubleshooting')">
+        <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/></svg>
+      </button>
+      <button type="button" class="btn rail-btn" aria-label="Settings"
+              x-show="can('settings')" x-on:pointerup.prevent.throttle.250ms="go('settings')">
+        <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.7l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.7L4.5 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.7l2 3.4c.1.2.4.3.6.2l2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.5l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.7L19.4 13ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+      </button>
+    </nav>
+    <!-- Status light, always in view at the foot of the rail: red on any
+         error or failed heartbeat anywhere, yellow on warnings only, green
+         otherwise. Same rule on every screen. -->
+    <span class="status-dot status-dot-rail mt-auto" :class="'status-' + statusLevel" data-testid="status-light"
+          role="status" :aria-label="statusLabel" :title="statusLabel"></span>
+  </aside>
 
-    <div class="flex items-center gap-2 min-w-0">
-      <!-- Status light: red on any error or failed heartbeat anywhere, yellow
-           on warnings only, green otherwise. Same rule on every screen. -->
-      <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/20" data-testid="status-light"
-           role="status" :aria-label="statusLabel">
-        <span class="status-dot" :class="'status-' + statusLevel" aria-hidden="true"></span>
-        <span class="text-[10px] font-extrabold tracking-[0.12em] uppercase text-onchrome whitespace-nowrap" x-text="statusLabel"></span>
-      </div>
-
-      <div x-show="user && !locked" class="flex flex-col items-end leading-tight px-1 min-w-0 max-w-[8rem]" data-testid="user-chip">
-        <span class="text-xs font-bold text-onchrome truncate max-w-full" x-text="user && user.name"></span>
-        <span class="text-[9px] font-bold tracking-[0.12em] uppercase text-navy-tint"
-              x-text="user && roleLabels[user.role]"></span>
-      </div>
-
-      <template x-if="view === 'main'">
-        <div class="flex items-center gap-2">
-          <button type="button" class="btn btn-chrome min-h-14 px-2.5 gap-1.5 text-sm" aria-label="Troubleshooting"
-                  x-show="can('troubleshooting')"
-                  x-on:pointerup.prevent.throttle.250ms="go('troubleshooting')">
-            <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/>
-            </svg>
-            <span>Troubleshoot</span>
-          </button>
-          <button type="button" class="btn btn-chrome min-h-14 px-2.5 gap-1.5 text-sm" aria-label="Settings"
-                  x-show="can('settings')"
-                  x-on:pointerup.prevent.throttle.250ms="go('settings')">
-            <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.7l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.7L4.5 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.7l2 3.4c.1.2.4.3.6.2l2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.5l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.7L19.4 13ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/>
-            </svg>
-            <span>Settings</span>
-          </button>
-        </div>
-      </template>
-    </div>
-  </header>
+  <div class="flex-1 min-w-0 min-h-0 flex flex-col px-1.5" :class="view === 'main' ? 'pl-0' : ''" data-testid="content">
 
   <!-- ============================= LOCKED =============================
        Only when the site requires login. Username (checked against the
@@ -287,7 +264,10 @@
   <!-- ========================= TROUBLESHOOTING ========================= -->
   <main x-show="view === 'troubleshooting'" data-view="troubleshooting" class="flex-1 min-h-0 flex flex-col gap-2 p-2.5">
     <div class="flex items-center gap-2 shrink-0">
-      <h2 class="eyebrow mr-auto text-[11px]">Troubleshooting</h2>
+      <!-- Hidden Developer entry: hold this heading for 2 s. -->
+      <h2 class="eyebrow mr-auto text-[11px] py-3 pr-6 select-none" data-testid="dev-entry"
+          x-on:pointerdown="logoPressStart()" x-on:pointerup="logoPressEnd()"
+          x-on:pointercancel="logoPressEnd()" x-on:pointerleave="logoPressEnd()">Troubleshooting</h2>
       <button type="button" class="btn btn-sm" aria-label="Download log"
               x-on:pointerup.prevent.throttle.250ms="exportLog()">Download log</button>
       <button type="button" class="btn btn-sm" aria-label="Help"
@@ -669,21 +649,12 @@
       <!-- ---- Site ---- -->
       <template x-if="settings && settingsTab === 'site'">
         <div class="flex flex-col">
-          <div class="flex items-center justify-between gap-3 min-h-16 border-b border-line-d">
-            <div class="flex flex-col">
-              <span>Require login</span>
-              <span class="text-xs text-dim">Name and 4-digit PIN on every console</span>
-            </div>
-            <button type="button" class="btn btn-sm w-24" aria-label="Require login"
-                    :aria-pressed="settings.site.login_required"
-                    :class="settings.site.login_required ? 'btn-selected' : ''"
-                    x-on:pointerup.prevent.throttle.250ms="setLoginRequired(!settings.site.login_required)"
-                    x-text="settings.site.login_required ? 'On' : 'Off'"></button>
-          </div>
-          <div class="flex items-center justify-between gap-3 min-h-16" :class="settings.site.login_required ? '' : 'opacity-50'">
+          <!-- Login itself is switched on and off on the Engineering screen
+               only; this is how long a signed-in console stays unlocked. -->
+          <div class="flex items-center justify-between gap-3 min-h-16" :class="session.login_required ? '' : 'opacity-50'">
             <div class="flex flex-col">
               <span>Auto-lock after</span>
-              <span class="text-xs text-dim">Without activity. Never during a call.</span>
+              <span class="text-xs text-dim" x-text="session.login_required ? 'Without activity. Never during a call.' : 'Applies once login is on (Engineering)'"></span>
             </div>
             <div class="flex items-center gap-2">
               <button type="button" class="btn w-16 text-2xl" aria-label="Auto-lock shorter"
@@ -747,6 +718,18 @@
       </template>
     </section>
   </main>
+  </div>
+
+  <!-- Messages ("Lane 2 is in a call on another console", "No USB drive
+       found", a lost backend): a bubble at the foot of the screen, on every
+       screen. It never takes a tap; notices fade after a few seconds. -->
+  <div x-show="statusLine" class="toast fixed z-[45] bottom-3 left-1/2 -translate-x-1/2 pointer-events-none"
+       data-testid="toast" role="status" aria-live="polite" x-text="statusLine"></div>
+
+  <!-- The menu (in the rail) closes on a tap anywhere else, which presses
+       nothing. -->
+  <div x-show="menuOpen" class="fixed inset-0 z-30" data-testid="menu-backdrop"
+       x-on:pointerdown.prevent.stop="lastActivity = Date.now()" x-on:pointerup.prevent.stop="menuOpen = false"></div>
 
   <!-- ============================ OVERLAYS ============================ -->
 
@@ -872,10 +855,6 @@
     <p class="text-onchrome font-bold">Restarting&hellip;</p>
   </div>
 
-  <footer class="flex items-center justify-between gap-3 px-4 py-1 bg-navy text-[11px] text-navy-tint shrink-0 min-h-6">
-    <span class="truncate" data-testid="status-line" x-text="statusLine">Starting&hellip;</span>
-    <span class="tabular-nums shrink-0" x-text="'v' + uiVersion"></span>
-  </footer>
 
 </body>
 </html>

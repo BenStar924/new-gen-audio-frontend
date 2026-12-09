@@ -89,6 +89,10 @@ const checks = {
     const notice = await page.evaluate(() => Alpine.$data(document.body).notice);
     if (seen.join(">") !== "main>call>main") throw new Error("screens seen: " + seen.join(" > "));
     if (!/another console/.test(notice)) throw new Error("message: " + JSON.stringify(notice));
+    const toast = await page.locator("[data-testid='toast']");
+    if (!(await toast.isVisible()) || !/another console/.test(await toast.innerText())) {
+      throw new Error("the message isn't on screen");
+    }
   },
 
   async "Ringing and held lanes show how long they have waited"(page, base) {
@@ -125,7 +129,9 @@ const checks = {
   },
 
   async "Taps that change the screen are timed into the application log"(page, base) {
-    await tapAt(page, ...(await centre(page, "header [aria-label='Settings']")));
+    await tapAt(page, ...(await centre(page, "[data-testid='menu-button']")));
+    await sleep(400);
+    await tapAt(page, ...(await centre(page, "[data-testid='menu'] [aria-label='Settings']")));
     await sleep(1500);
     const log = await (await fetch(base + "/api/app-log")).json();
     const line = log.entries.map((e) => e.message).find((m) => /^tap Settings \(main -> settings\): finger \d+ ms, app \d+ ms, draw \d+ ms/.test(m));

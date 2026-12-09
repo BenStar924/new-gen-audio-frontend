@@ -8,7 +8,7 @@
     "status": 200,
     "body": {
       "api": 2,
-      "now": 1796832267.6710482,
+      "now": 1796845534.2437656,
       "console": {
         "id": "console-1",
         "role": "master",
@@ -54,7 +54,7 @@
           "color": "orange",
           "call": {
             "state": "ringing",
-            "since": 1796832255.6690376
+            "since": 1796845522.2409902
           }
         },
         {
@@ -76,7 +76,7 @@
           "color": "amber",
           "call": {
             "state": "busy",
-            "since": 1796832227.6701007
+            "since": 1796845494.2424767
           }
         },
         {

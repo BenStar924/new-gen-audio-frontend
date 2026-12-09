@@ -72,6 +72,7 @@ ENGINEERING_GROUPS = [
     {"id": "processing", "label": "Voice processing"},
     {"id": "levels", "label": "Levels"},
     {"id": "chip", "label": "Audio chip"},
+    {"id": "access", "label": "Login"},
 ]
 ENGINEERING_PARAMS = [
     {"id": "noise_cancellation", "group": "processing", "scope": "console", "type": "bool",
@@ -101,6 +102,10 @@ ENGINEERING_PARAMS = [
      "label": "Microphone beam", "default": "adaptive",
      "options": [{"id": "fixed", "label": "Fixed"}, {"id": "adaptive", "label": "Adaptive"}],
      "help": "Adaptive follows the speaker; fixed points straight ahead."},
+    # Login is switched on and off here, and only here (not in Settings).
+    {"id": "login_required", "group": "access", "scope": "site", "type": "bool",
+     "label": "Require login", "default": False,
+     "help": "Name and 4-digit PIN on every console. Needs an admin or owner account first."},
 ]
 ENGINEERING_BY_ID = {p["id"]: p for p in ENGINEERING_PARAMS}
 
@@ -274,6 +279,7 @@ def reset_site(args):
         "sync_changed": None,
         "message": "",
     })
+    state["engineering_site"]["login_required"] = state["login_required"]
     if args.role == "operator" and args.consoles < 2:
         # An operator implies a Master somewhere else on the chain.
         me = find_device(me_id)
@@ -502,8 +508,7 @@ def settings_payload():
                       "default_output": c["default_output"],
                       "default_volume": c["default_volume"]}
                      for c in sorted(consoles(), key=lambda c: c["position"])],
-        "site": {"login_required": state["login_required"],
-                 "autolock_minutes": state["autolock_minutes"], "pin_length": 4},
+        "site": {"autolock_minutes": state["autolock_minutes"], "pin_length": 4},
         "lane_colors": list(LANE_COLORS),
     }
     if can("manage_users"):
@@ -576,6 +581,19 @@ def engineering_payload():
             {"label": "I2C link", "value": "OK" if state["i2c"] else "FAILED"},
         ] for c in out_consoles},
     }
+
+
+def set_login_required(on):
+    """Login on or off for the whole site (Engineering only)."""
+    if on and not state["login_required"] and \
+            not any(u["role"] in ("admin", "owner") and not u["builtin"] for u in users):
+        # Otherwise turning login on locks every console with no way back in.
+        raise Conflict("Create an admin or owner account before requiring login")
+    state["login_required"] = on
+    state["engineering_site"]["login_required"] = on
+    if not on:
+        state["session_user"] = find_user(BUILTIN_USER)
+    log("Login %s for the site" % ("required" if on else "turned off"))
 
 
 def require_settings(capability="settings"):
@@ -765,6 +783,8 @@ def dispatch(path, body):
             HW.apply_engineering(c["id"], param["id"], value)
             log("Engineering: %s on %s set to %r" % (param["id"], c["id"], value))
         else:
+            if param["id"] == "login_required":
+                set_login_required(value)
             state["engineering_site"][param["id"]] = value
             HW.apply_engineering(None, param["id"], value)
             log("Engineering: %s set to %r for the site" % (param["id"], value))
@@ -782,6 +802,7 @@ def dispatch(path, body):
             log("Engineering: %s restored to defaults" % c["id"])
         else:
             state["engineering_site"] = engineering_defaults("site")
+            set_login_required(state["engineering_site"]["login_required"])
             for pid, value in state["engineering_site"].items():
                 HW.apply_engineering(None, pid, value)
             log("Engineering: site values restored to defaults")
@@ -846,19 +867,13 @@ def dispatch(path, body):
         return {}
     if path == "/api/settings/site":
         require_settings()
-        req = need(body, "login_required", "bool") if "login_required" in body else None
+        if "login_required" in body:
+            raise BadRequest("Login is turned on and off on the Engineering screen")
         mins = need(body, "autolock_minutes", "int") if "autolock_minutes" in body else None
         if mins is not None and not 15 <= mins <= 480:
             raise BadRequest("Auto-lock is 15 to 480 minutes")
-        if req is True and not any(u["role"] in ("admin", "owner") and not u["builtin"] for u in users):
-            # Otherwise turning login on locks every console with no way back in.
-            raise Conflict("Create an admin or owner account before requiring login")
         if mins is not None:
             state["autolock_minutes"] = mins
-        if req is not None:
-            state["login_required"] = req
-            if not req:
-                state["session_user"] = find_user(BUILTIN_USER)
         mark_sync()
         return {}
     if path == "/api/users":
@@ -928,6 +943,7 @@ def dispatch(path, body):
         apply_all_engineering()
         users[:] = copy.deepcopy(snap["users"])
         state["login_required"], state["autolock_minutes"] = snap["site"]
+        state["engineering_site"]["login_required"] = state["login_required"]
         log("Configuration restored")
         mark_sync()
         return {}
@@ -1028,6 +1044,7 @@ def dispatch_sim(name, body):
         # Put the console in a given session state without a PIN, for screenshots.
         if "required" in body:
             state["login_required"] = need(body, "required", "bool")
+            state["engineering_site"]["login_required"] = state["login_required"]
         if "user" in body:
             u = find_user(body["user"]) if body["user"] else None
             state["session_user"] = u
@@ -1322,7 +1339,7 @@ def main():
     global ARGS
     ap = argparse.ArgumentParser(description="HUBS Audio console mock backend (API v%d)" % API_VERSION)
     ap.add_argument("port", nargs="?", type=int, default=8000)
-    ap.add_argument("--lanes", type=int, default=6, help="lanes on the chain (default 6)")
+    ap.add_argument("--lanes", type=int, default=3, help="lanes on the chain (default 3)")
     ap.add_argument("--consoles", type=int, default=3, help="consoles on the chain (default 3)")
     ap.add_argument("--role", choices=["master", "operator"], default="master",
                     help="this console's role (default master)")

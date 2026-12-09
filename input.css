@@ -191,13 +191,6 @@ html.booting {
     color: #fff;
     box-shadow: 0 4px 0 var(--color-warn-d);
   }
-  /* On the navy masthead. */
-  .btn-chrome {
-    background: rgb(0 0 0 / 0.18);
-    border-color: transparent;
-    color: var(--color-onchrome);
-    box-shadow: none;
-  }
 
   /* Held-down feedback. Driven by a delegated pointer listener in app.js
      rather than :active, which sticks on some touch panels. A flat grey
@@ -256,6 +249,34 @@ html.booting {
     cursor: pointer;
   }
   .lane-key-big.is-pressed { background: var(--color-alt); }
+  /* The message bubble at the foot of the screen. */
+  .toast {
+    max-width: 80%;
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    background: rgb(22 22 46 / 0.92);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The rail's menu: square icon buttons under the H. */
+  .rail-btn {
+    width: 3rem;
+    min-height: 3rem;
+    height: 3rem;
+    padding: 0;
+    border-radius: 0.75rem;
+  }
+  /* The H is a button now; it keeps its own look (no button chrome). */
+  .logo-button { padding: 0; background: none; border: 0; cursor: pointer; }
+  .status-dot-rail { width: 1rem; height: 1rem; box-shadow: 0 0 0 1px var(--color-line); }
+  .logo-button[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--color-navy-tint); }
+
   /* Wait timer, top right of a ringing or held lane's key. */
   .lane-key-wait {
     position: absolute;

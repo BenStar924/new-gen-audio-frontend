@@ -192,7 +192,7 @@ credentials.
 | Technician | Sam Tech, PIN 2222 |
 | Admin | Pat Admin, PIN 3333 |
 | Owner | Jo Owner, PIN 4444 |
-| Developer password | 9999 (long-press the logo on Troubleshooting) |
+| Developer password | 9999 (hold the "Troubleshooting" heading for 2 s on the Troubleshooting screen) |
 | Engineering code | 2468 (Troubleshooting → Engineering) |
 
 ## Preview from your own computer (optional)

@@ -402,6 +402,7 @@ document.addEventListener("alpine:init", function () {
       noticeUntil: 0,
       lastActivity: Date.now(),
       screensaver: false,
+      menuOpen: false,             /* the H menu in the rail */
       saverPos: { x: 50, y: 45 },  /* screensaver logo, % of the screen */
       saverMovedAt: 0,
       restarting: false,
@@ -603,6 +604,7 @@ document.addEventListener("alpine:init", function () {
       init: function () {
         var self = this;
         this.$watch("view", function (now, before) {
+          self.menuOpen = false;
           traceScreenChange(before, now);
           guardInput(before === "call" ? TIMERS.callEndGuardMs : TIMERS.screenChangeGuardMs);
           if (before === "call") self.hangingUp = false;
@@ -1007,11 +1009,12 @@ document.addEventListener("alpine:init", function () {
         if (screen === "troubleshooting") this.chainSelected = "";
       },
 
-      /* Hidden Developer entry: a long press on the logo, on the Locked and
-         Troubleshooting screens only (the two paths the doc confirms). */
+      /* Hidden Developer entry: hold the Troubleshooting screen's heading
+         for 2 s (the logo that used to carry it is on the lanes screen only
+         now). */
       logoPressStart: function () {
         var self = this;
-        if (this.view !== "locked" && this.view !== "troubleshooting") return;
+        if (this.view !== "troubleshooting") return;
         clearTimeout(this.longPressTimer);
         this.longPressTimer = setTimeout(function () { self.enterDeveloper(); }, TIMERS.longPressMs);
       },
@@ -1249,6 +1252,17 @@ document.addEventListener("alpine:init", function () {
          value comes back as the previous one and the reason is shown. */
       setEng: function (param, value) {
         var self = this;
+        /* Login is switched on here and only here: ask first, as it changes
+           every console. */
+        if (param.id === "login_required" && value === true && !this.engConfirmed) {
+          return this.confirm({
+            title: "Require login on every console?",
+            body: "Tellers will sign in with their name and a 4-digit PIN. Consoles lock after " +
+                  this.autolockText(this.session.autolock_minutes) + " without activity.",
+            okLabel: "Require login",
+            action: function () { self.engConfirmed = true; self.setEng(param, value); self.engConfirmed = false; }
+          });
+        }
         var key = param.scope === "site" ? "site" : this.eng.target;
         if (this.eng.data && this.eng.data.values[key]) this.eng.data.values[key][param.id] = value;
         var body = { param: param.id, value: value };
@@ -1372,17 +1386,6 @@ document.addEventListener("alpine:init", function () {
         this.saveSetting("/api/settings/site", { autolock_minutes: v });
       },
 
-      setLoginRequired: function (on) {
-        var self = this;
-        if (!on) return this.saveSetting("/api/settings/site", { login_required: false });
-        this.confirm({
-          title: "Require login on every console?",
-          body: "Tellers will sign in with their name and a 4-digit PIN. Consoles lock after " +
-                this.autolockText(this.settings.site.autolock_minutes) + " without activity.",
-          okLabel: "Require login",
-          action: function () { self.saveSetting("/api/settings/site", { login_required: true }); }
-        });
-      },
 
       pickRole: function (title, current, includeDisabled, commit) {
         var roles = USER_ROLES.slice().reverse();
