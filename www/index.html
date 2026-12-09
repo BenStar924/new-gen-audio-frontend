@@ -24,9 +24,9 @@
        Tap it: the menu (Troubleshoot and Settings, icons only). The rail is
        on the lanes screen only; every other screen has the full width. -->
   <aside x-show="view === 'main'" class="relative z-40 flex flex-col items-center gap-3 shrink-0 w-16 py-2.5" data-testid="rail">
-    <button type="button" class="logo-button relative shrink-0 w-11 h-11 rounded-[11px]" aria-label="Menu"
+    <button type="button" class="logo-button relative z-10 shrink-0 w-11 h-11 rounded-[11px]" aria-label="Menu"
             data-testid="menu-button" :aria-expanded="menuOpen ? 'true' : 'false'"
-            x-on:pointerup.prevent.throttle.250ms="menuOpen = !menuOpen">
+            x-on:pointerdown.prevent.throttle.250ms="menuOpen = !menuOpen">
       <svg class="w-11 h-11" viewBox="0 0 48 48" aria-hidden="true">
         <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
         <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
@@ -35,23 +35,28 @@
            tellers. Placeholder look; the final one is open. -->
       <span x-show="isMaster" aria-label="Master console" data-testid="master-cue"
             class="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-navy-tint"></span>
+      <!-- Status light, on the H's corner: green when everything is working,
+           red on any error or failed heartbeat anywhere, yellow on warnings
+           only. -->
+      <span class="status-dot status-badge" :class="'status-' + statusLevel" data-testid="status-light"
+            role="status" :aria-label="statusLabel" :title="statusLabel"></span>
     </button>
-    <!-- The menu: icons only, dropping down under the H. -->
-    <nav x-show="menuOpen" class="flex flex-col items-center gap-2" aria-label="Menu" data-testid="menu">
+    <!-- The menu: icons only. They slide down from behind the H and back up
+         when it closes (transform and opacity only, which the Pi's GPU does
+         cheaply; ~0.15 s, and they take taps at once). -->
+    <nav x-show="menuOpen" class="relative z-0 flex flex-col items-center gap-2" aria-label="Menu" data-testid="menu"
+         x-transition:enter="menu-slide" x-transition:enter-start="menu-hidden" x-transition:enter-end="menu-shown"
+         x-transition:leave="menu-slide-out" x-transition:leave-start="menu-shown" x-transition:leave-end="menu-hidden">
       <button type="button" class="btn rail-btn" aria-label="Troubleshooting"
-              x-show="can('troubleshooting')" x-on:pointerup.prevent.throttle.250ms="go('troubleshooting')">
+              x-show="can('troubleshooting')" x-on:pointerdown.prevent.throttle.250ms="go('troubleshooting')">
         <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/></svg>
       </button>
       <button type="button" class="btn rail-btn" aria-label="Settings"
-              x-show="can('settings')" x-on:pointerup.prevent.throttle.250ms="go('settings')">
+              x-show="can('settings')" x-on:pointerdown.prevent.throttle.250ms="go('settings')">
         <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.7l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.7L4.5 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.7l2 3.4c.1.2.4.3.6.2l2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.5l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.7L19.4 13ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
       </button>
     </nav>
-    <!-- Status light, always in view at the foot of the rail: red on any
-         error or failed heartbeat anywhere, yellow on warnings only, green
-         otherwise. Same rule on every screen. -->
-    <span class="status-dot status-dot-rail mt-auto" :class="'status-' + statusLevel" data-testid="status-light"
-          role="status" :aria-label="statusLabel" :title="statusLabel"></span>
+
   </aside>
 
   <div class="flex-1 min-w-0 min-h-0 flex flex-col px-1.5" :class="view === 'main' ? 'pl-0' : ''" data-testid="content">
@@ -271,7 +276,7 @@
       <button type="button" class="btn btn-sm" aria-label="Download log"
               x-on:pointerup.prevent.throttle.250ms="exportLog()">Download log</button>
       <button type="button" class="btn btn-sm" aria-label="Help"
-              x-on:pointerup.prevent.throttle.250ms="go('help')">Help</button>
+              x-on:pointerdown.prevent.throttle.250ms="go('help')">Help</button>
       <!-- Code-locked audio tuning. Master only: its values are set centrally. -->
       <button type="button" class="btn btn-sm" aria-label="Engineering" x-show="isMaster"
               x-on:pointerup.prevent.throttle.250ms="enterEngineering()">
@@ -281,7 +286,7 @@
       <button type="button" class="btn btn-sm" aria-label="Restart console software"
               x-on:pointerup.prevent.throttle.250ms="askReboot()">Restart software</button>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Close troubleshooting"
-              x-on:pointerup.prevent.throttle.250ms="go('main')">Done</button>
+              x-on:pointerdown.prevent.throttle.250ms="go('main')">Done</button>
     </div>
 
     <!-- A2B chain, Master only: every device in cable order from the Master
@@ -372,7 +377,7 @@
       </template>
       <p x-show="!help.docs.length" class="text-xs text-dim">No manuals installed.</p>
       <button type="button" class="btn btn-sm btn-primary mt-auto" aria-label="Back to troubleshooting"
-              x-on:pointerup.prevent.throttle.250ms="go('troubleshooting')">Back</button>
+              x-on:pointerdown.prevent.throttle.250ms="go('troubleshooting')">Back</button>
     </section>
     <section class="card flex flex-col gap-2 p-2.5 min-h-0">
       <div class="flex-1 min-h-0 flex items-center justify-center bg-alt rounded-lg overflow-hidden">
@@ -384,12 +389,12 @@
       </div>
       <div x-show="help.doc" class="flex items-center justify-between gap-2 shrink-0">
         <button type="button" class="btn btn-sm" aria-label="Previous page" :disabled="help.page <= 0"
-                x-on:pointerup.prevent.throttle.250ms="help.page--">&lsaquo; Prev</button>
+                x-on:pointerdown.prevent.throttle.250ms="help.page--">&lsaquo; Prev</button>
         <span class="text-xs font-bold tabular-nums"
               x-text="help.doc ? 'Page ' + (help.page + 1) + ' of ' + help.doc.pages.length : ''"></span>
         <button type="button" class="btn btn-sm" aria-label="Next page"
                 :disabled="!help.doc || help.page >= help.doc.pages.length - 1"
-                x-on:pointerup.prevent.throttle.250ms="help.page++">Next &rsaquo;</button>
+                x-on:pointerdown.prevent.throttle.250ms="help.page++">Next &rsaquo;</button>
       </div>
     </section>
   </main>
@@ -402,7 +407,7 @@
           x-text="dev.mode === 'applog' ? 'Developer · Application log' : dev.mode === 'terminal' ? 'Developer · Terminal' : 'Developer'"></h2>
       <span class="text-[11px] text-dim tabular-nums" x-text="'UI ' + uiVersion + ' · API v' + apiVersion + (backendApi !== null ? ' (backend v' + backendApi + ')' : '') + ' · ' + displayText"></span>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Exit developer"
-              x-on:pointerup.prevent.throttle.250ms="exitDeveloper()">Exit</button>
+              x-on:pointerdown.prevent.throttle.250ms="exitDeveloper()">Exit</button>
     </div>
 
     <div x-show="!dev.mode" class="flex-1 min-h-0 grid grid-cols-2 gap-2.5">
@@ -453,14 +458,14 @@
         <button type="button" class="btn btn-sm flex-col items-start justify-center gap-0 text-left leading-tight" :data-target="t.id"
                 :aria-label="t.label" :aria-pressed="eng.target === t.id"
                 :class="eng.target === t.id ? 'btn-selected' : ''"
-                x-on:pointerup.prevent.throttle.250ms="eng.target = t.id">
+                x-on:pointerdown.prevent.throttle.250ms="eng.target = t.id">
           <span x-text="t.label"></span>
           <span x-show="t.sub" class="text-[10px] font-semibold opacity-70" x-text="t.sub"></span>
         </button>
       </template>
       <p class="mt-auto text-[10px] text-dim leading-snug" x-text="syncText"></p>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Lock engineering"
-              x-on:pointerup.prevent.throttle.250ms="exitEngineering()">Lock &amp; exit</button>
+              x-on:pointerdown.prevent.throttle.250ms="exitEngineering()">Lock &amp; exit</button>
     </nav>
 
     <section class="card flex flex-col p-3 min-h-0 overflow-y-auto">
@@ -541,11 +546,11 @@
         <button type="button" class="btn btn-sm justify-start"
                 :aria-pressed="settingsTab === tab.id"
                 :class="settingsTab === tab.id ? 'btn-selected' : ''"
-                x-on:pointerup.prevent.throttle.250ms="settingsTab = tab.id" x-text="tab.label"></button>
+                x-on:pointerdown.prevent.throttle.250ms="settingsTab = tab.id" x-text="tab.label"></button>
       </template>
       <p class="mt-auto text-[10px] text-dim leading-snug" x-text="syncText"></p>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Close settings"
-              x-on:pointerup.prevent.throttle.250ms="go('main')">Done</button>
+              x-on:pointerdown.prevent.throttle.250ms="go('main')">Done</button>
     </nav>
 
     <section class="card flex flex-col gap-2 p-2.5 min-h-0 overflow-y-auto" x-show="settings">

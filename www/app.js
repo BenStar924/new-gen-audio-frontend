@@ -105,9 +105,11 @@ window.addEventListener("pointerup", function () { TAP.up = performance.now(); }
 
 function traceScreenChange(from, to) {
   var chosen = performance.now();
-  if (!TAP.up || chosen - TAP.up > 3000) return;      /* not caused by a tap */
-  var tap = { label: TAP.label, finger: TAP.up - TAP.down, app: chosen - TAP.up };
-  TAP.up = 0;
+  /* A button that acts on the press has no release yet: finger is 0. */
+  var start = TAP.up || TAP.down;
+  if (!start || chosen - start > 3000) return;       /* not caused by a tap */
+  var tap = { label: TAP.label, finger: TAP.up ? TAP.up - TAP.down : 0, app: chosen - start };
+  TAP.up = 0; TAP.down = 0;
   requestAnimationFrame(function () {
     requestAnimationFrame(function () {
       var draw = performance.now() - chosen;
@@ -1573,17 +1575,23 @@ document.addEventListener("alpine:init", function () {
    release, even if the guard has run out by then. */
 var inputGuardUntil = 0;
 var guardedPresses = {};
+var activePresses = {};
 
+/* Called when the screen changes. Fingers still on the glass belong to the
+   old screen: their release is ignored too. That is what lets navigation
+   buttons act on the press (pointerdown) without the lift pressing whatever
+   is under the finger on the new screen. */
 function guardInput(ms) {
   inputGuardUntil = Math.max(inputGuardUntil, Date.now() + ms);
+  Object.keys(activePresses).forEach(function (id) { guardedPresses[id] = true; });
 }
 
 function inputGuarded(event) {
   var id = event.type.indexOf("touch") === 0 ? "touch" : "pointer" + event.pointerId;
   var starts = event.type === "pointerdown" || event.type === "touchstart";
   var blocked = Date.now() < inputGuardUntil || (!starts && guardedPresses[id]);
-  if (starts) guardedPresses[id] = blocked;
-  else if (event.type !== "click") delete guardedPresses[id];
+  if (starts) { guardedPresses[id] = blocked; activePresses[id] = true; }
+  else if (event.type !== "click") { delete guardedPresses[id]; delete activePresses[id]; }
   return blocked;
 }
 

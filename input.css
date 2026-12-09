@@ -119,8 +119,9 @@ html.booting {
   }
 
   button {
-    /* No transitions anywhere: the VideoCore GPU only does OpenGL ES 2.0 and
-       has no frames to spare, and press feedback wants to be immediate. */
+    /* No transitions on buttons: the VideoCore GPU only does OpenGL ES 2.0
+       and has no frames to spare, and press feedback wants to be immediate.
+       (The one motion in the UI is the rail menu's slide, .menu-slide.) */
     transition: none !important;
     font: inherit;
   }
@@ -264,6 +265,14 @@ html.booting {
     text-overflow: ellipsis;
   }
 
+  /* The rail menu slides out from behind the H and back. The one place
+     with motion: transform and opacity only, composited by the GPU, so it
+     costs the Pi almost nothing. */
+  .menu-slide     { transition: transform 150ms ease-out, opacity 150ms ease-out; }
+  .menu-slide-out { transition: transform 110ms ease-in, opacity 110ms ease-in; }
+  .menu-hidden    { transform: translateY(-3.5rem); opacity: 0; }
+  .menu-shown     { transform: translateY(0); opacity: 1; }
+
   /* The rail's menu: square icon buttons under the H. */
   .rail-btn {
     width: 3rem;
@@ -275,6 +284,16 @@ html.booting {
   /* The H is a button now; it keeps its own look (no button chrome). */
   .logo-button { padding: 0; background: none; border: 0; cursor: pointer; }
   .status-dot-rail { width: 1rem; height: 1rem; box-shadow: 0 0 0 1px var(--color-line); }
+  /* The status light as a badge on the H's top-right corner. */
+  .status-badge {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.35rem;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
   .logo-button[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--color-navy-tint); }
 
   /* Wait timer, top right of a ringing or held lane's key. */

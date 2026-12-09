@@ -11,6 +11,8 @@
 //   ringing one is highlighted.
 // - The screensaver logo moves, stays on screen, and the waking touch
 //   presses nothing.
+// - Navigation buttons act on the press, and the finger's lift presses
+//   nothing on the screen that press opened.
 // - Taps that change the screen are timed into the application log.
 //
 // Chromium comes from Playwright; to use one already on the machine, set
@@ -126,6 +128,35 @@ const checks = {
     const s = await status(base);
     if (await page.evaluate(() => Alpine.$data(document.body).screensaver)) throw new Error("did not wake");
     if (s.call) throw new Error("the wake tap called " + s.call.lane);
+  },
+
+  async "Navigation acts on the press, and the lift presses nothing on the new screen"(page, base) {
+    // The H opens its menu on the press, and the icons slide out.
+    const [hx, hy] = await centre(page, "[data-testid='menu-button']");
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    await sleep(60);
+    if (!(await page.isVisible("[data-testid='menu']"))) throw new Error("menu didn't open on the press");
+    await page.mouse.up();
+    await sleep(300);
+    // Settings opens while the finger is still down; a slow lift does nothing there.
+    const [gx, gy] = await centre(page, "[data-testid='menu'] [aria-label='Settings']");
+    await page.mouse.move(gx, gy);
+    await page.mouse.down();
+    await sleep(120);
+    if ((await view(page)) !== "settings") throw new Error("Settings didn't open on the press");
+    await sleep(500);
+    await page.mouse.up();
+    await sleep(400);
+    // Done goes back on the press; lifting over a lane key mustn't call it.
+    const [dx, dy] = await centre(page, "[aria-label='Close settings']");
+    await page.mouse.move(dx, dy);
+    await page.mouse.down();
+    await sleep(400);
+    await page.mouse.up();
+    await sleep(800);
+    if ((await view(page)) !== "main") throw new Error("Done didn't go back to the lanes");
+    if ((await status(base)).call) throw new Error("the lift after Done started a call");
   },
 
   async "Taps that change the screen are timed into the application log"(page, base) {
