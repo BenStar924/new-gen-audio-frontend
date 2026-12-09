@@ -203,6 +203,7 @@ var BUILTIN_USER = "Hamilton Audio";
    placeholders inside its stated ranges. */
 var TIMERS = {
   screensaverMs:          5 * 60 * 1000,   /* fixed */
+  screensaverMoveMs:      8 * 1000,        /* the logo jumps somewhere new, against burn-in */
   settingsIdleMs:        10 * 60 * 1000,   /* open: 5-20 min */
   troubleshootingIdleMs: 10 * 60 * 1000,   /* open: 5-20 min */
   developerIdleMs:        3 * 60 * 1000,   /* open: 2-5 min */
@@ -401,6 +402,8 @@ document.addEventListener("alpine:init", function () {
       noticeUntil: 0,
       lastActivity: Date.now(),
       screensaver: false,
+      saverPos: { x: 50, y: 45 },  /* screensaver logo, % of the screen */
+      saverMovedAt: 0,
       restarting: false,
 
       /* Loading screen: shown from first paint until the backend first
@@ -616,6 +619,10 @@ document.addEventListener("alpine:init", function () {
         if (!this.screensaver && idle > TIMERS.screensaverMs && !this.call &&
             !this.ringingLanes.length && view !== "developer" && !this.kb.open) {
           this.screensaver = true;
+          this.moveSaver();
+        }
+        if (this.screensaver && Date.now() - this.saverMovedAt > TIMERS.screensaverMoveMs) {
+          this.moveSaver();
         }
 
         if ((view === "settings" && idle > TIMERS.settingsIdleMs) ||
@@ -638,6 +645,19 @@ document.addEventListener("alpine:init", function () {
           this.post("/api/lock", {}).then(function () { self.screen = "main"; self.poll(); })
             .catch(function () {}).then(function () { self.lockSent = false; });
         }
+      },
+
+      /* A new spot for the screensaver logo: anywhere it fits on screen, and
+         well away from the last one, so no pixel stays lit for long. It
+         jumps rather than glides, so the Pi does no work between moves. */
+      moveSaver: function () {
+        var last = this.saverPos, next, tries = 0;
+        do {
+          next = { x: 12 + Math.random() * 76, y: 15 + Math.random() * 65 };
+          tries++;
+        } while (tries < 20 && Math.abs(next.x - last.x) + Math.abs(next.y - last.y) < 35);
+        this.saverPos = { x: Math.round(next.x), y: Math.round(next.y) };
+        this.saverMovedAt = Date.now();
       },
 
       wake: function () {

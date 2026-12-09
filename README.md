@@ -177,7 +177,7 @@ call always takes the whole screen, and a locked console always shows Locked.
 | Developer | Long-press the logo (2 s) on Locked or Troubleshooting, then password | Terminal *or* App log, one per visit |
 | Engineering | Troubleshooting → Engineering, **Master only**, then the engineering code (whoever is logged in) | Fine audio tuning tellers and admins shouldn't change: noise cancellation and suppression, echo cancellation, automatic gain, mic gain, volume limit, ring volume, beam mode. Per console or for the whole site, plus read-only device details. The parameter list comes from the backend, so the audio team can change it without a UI release. Locks after 10 min idle or on exit |
 | Settings | Masthead gear: **Master only**, technician and up | Lanes (name, number, colour; an unnamed lane shows "Lane N"), Consoles (defaults), Users (admin/owner), Site (login, auto-lock), Backup. Audio tuning is on Engineering, not here |
-| Screensaver | 5 min idle, not during a call or a ring | Any touch wakes it (and is swallowed); a ring clears it |
+| Screensaver | 5 min idle, not during a call or a ring | A dim logo on black that jumps to a new spot every 8 s, against burn-in. Any touch wakes it (and is swallowed); a ring clears it |
 
 **Role gating goes through one check**, `can(capability)`, against the
 `CAPABILITIES` table at the top of `app.js`. Nothing in the markup asks "is this

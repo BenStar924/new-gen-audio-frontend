@@ -843,14 +843,20 @@
   </div>
 
   <!-- Screensaver after 5 minutes idle. It swallows the waking touch so that
-       touch cannot press whatever is underneath; a ring clears it by itself. -->
-  <div x-show="screensaver" class="fixed inset-0 z-50 flex items-center justify-center bg-black" data-testid="screensaver"
+       touch cannot press whatever is underneath; a ring clears it by itself.
+       The logo jumps to a new spot every few seconds (moveSaver) so nothing
+       burns into the panel. -->
+  <div x-show="screensaver" class="fixed inset-0 z-50 bg-black" data-testid="screensaver"
        x-on:pointerdown.prevent.stop="lastActivity = Date.now()"
        x-on:pointerup.prevent.stop="wake()">
-    <svg class="w-24 h-24 opacity-60" viewBox="0 0 48 48" aria-hidden="true">
-      <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
-      <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
-    </svg>
+    <div class="absolute flex flex-col items-center gap-3 -translate-x-1/2 -translate-y-1/2" data-testid="screensaver-logo"
+         :style="'left:' + saverPos.x + '%;top:' + saverPos.y + '%'">
+      <svg class="w-20 h-20 opacity-40" viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
+        <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
+      </svg>
+      <p class="text-xs text-white/30 whitespace-nowrap">Touch to wake</p>
+    </div>
   </div>
 
   <!-- Software restart in progress. -->

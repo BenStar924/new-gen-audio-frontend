@@ -335,7 +335,7 @@ pneumatic LED color list**, which hasn't been supplied yet:
 | Troubleshooting idle | 10 min **(open, 5–20)** | UI; returns to Main |
 | Developer idle | 3 min **(open, 2–5)** | UI; closes the Developer screen. It must also be aware of running processes once a terminal exists |
 | Engineering idle | 10 min **(open)** | UI and backend both: the UI leaves after 10 min without a touch, and the backend's unlock (`expires_in`) lapses after 10 min without an engineering request |
-| Screensaver | 5 min, fixed | UI. It clears on a touch or an incoming ring, and never appears during a call |
+| Screensaver | 5 min, fixed | UI. The logo moves every 8 s against burn-in. It clears on a touch or an incoming ring, and never appears during a call |
 | Nightly restart | about 8–10 h **(open)** | Backend. It doubles as the nightly settings resync |
 
 The UI-side constants live together in `app.js` (`TIMERS`).
