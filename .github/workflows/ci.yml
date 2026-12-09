@@ -43,3 +43,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Every screen at every supported panel size
         run: npm run test:screens
+      - name: Taps, timers and the screensaver
+        run: npm run test:interactions

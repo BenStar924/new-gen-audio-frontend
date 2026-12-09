@@ -317,6 +317,16 @@ The fields:
 | `POST /api/engineering/defaults` | `{"console"?}` | Puts that console's parameters back to their defaults, or the site's without `console` |
 | `POST /api/engineering/lock` | `{}` | Ends the unlock. The UI sends it on leaving the screen |
 
+## Kiosk watchdog (optional)
+
+| Endpoint | Response | Meaning |
+| --- | --- | --- |
+| `GET /api/health` | `{"ui_seen_ago": 1.2}` | Seconds since the device's **own** screen last asked for `/api/status` (requests from `127.0.0.1` / `::1` only, so a laptop looking at the same backend doesn't count). `null` until it first has |
+
+The kiosk (`deploy/autostart.sh`) checks it every 15 s. If the screen hasn't
+asked for 30 s twice running, it has frozen, and the browser is restarted.
+Without this endpoint (`404`) the watchdog simply stays off.
+
 ## Lane colors **(open)**
 
 A site has at most 16 devices, and there are 16 lane colors, so every lane can

@@ -984,7 +984,14 @@ class ConsoleHandler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         with LOCK:
             if path == "/api/status":
+                # The kiosk watchdog's heartbeat: only the device's own screen
+                # counts, not a laptop or phone looking at the same backend.
+                if self.client_address[0] in ("127.0.0.1", "::1"):
+                    state["ui_seen"] = time.time()
                 return self.send_json(status_payload())
+            if path == "/api/health":
+                seen = state.get("ui_seen")
+                return self.send_json({"ui_seen_ago": round(time.time() - seen, 1) if seen else None})
             if path in ("/demo", "/demo/"):
                 return self.send_bytes(DEMO_PAGE.encode("utf-8"), "text/html; charset=utf-8")
             if path == "/api/settings":

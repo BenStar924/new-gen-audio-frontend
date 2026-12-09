@@ -51,6 +51,8 @@ devices on the network. Other options, which can be combined:
 | --- | --- |
 | `--splash` | Hides the boot text: a navy HUBS Audio screen from power-on until the UI appears |
 | `--screen 1024x600` | Only if the bottom or right of the UI is cut off (see section 5) |
+| `--lean` | Turns off background services a console doesn't need (Windows file sharing, printing, modem manager), which free memory and keep the UI quick. `remove` turns them back on |
+| `--protect` | Makes the SD card read-only from the next boot, so a power cut can't corrupt it. See "Protecting the SD card" below before using it |
 
 The mouse pointer is hidden on the kiosk. To show it (say, to demo with a
 mouse), set `KIOSK_CURSOR=show` in `/etc/default/hubs-kiosk` and run
@@ -72,6 +74,30 @@ The UI never locks you out. Any of these works:
 
 Other `kiosk` commands: `kiosk start`, `kiosk restart`, `kiosk status`, and
 `kiosk log` (what the backend and UI last printed).
+
+**If the screen ever freezes,** it fixes itself: a watchdog notices when the
+UI stops talking to the backend for about 30 seconds and restarts it. You'll
+see `the screen hasn't updated ... restarting it` in `kiosk log`.
+
+### Protecting the SD card
+
+With `--protect` (or `kiosk protect on` later), the Pi runs read-only: every
+change made while it runs is kept in memory and thrown away at the next boot.
+Pulling the power can't corrupt the card, which is what you want for a
+console in a drive-thru. The catch: nothing you install or change sticks
+either. To update or change settings:
+
+```
+kiosk protect off
+sudo reboot
+# ...update or change things...
+kiosk protect on
+sudo reboot
+```
+
+`kiosk protect` on its own says whether it's on. Turning it on the first time
+needs an internet connection (Raspberry Pi OS installs a small package for
+it).
 
 Backend options for the autostart (such as `--lanes 4`, `--login-required` or
 `--demo`) go in `/etc/default/hubs-backend`; run `kiosk restart` after

@@ -375,6 +375,17 @@ def check_status(b, r):
 def check_reads(b, r, s):
     r.section("Other GET endpoints")
 
+    # Optional: the kiosk watchdog's view of the screen. Without it the
+    # watchdog stays off, which is allowed.
+    status, _, h = b.get_json("/api/health")
+    if status == 404:
+        r.skip("GET /api/health", "not implemented (optional: the kiosk watchdog stays off)")
+    else:
+        ago = h.get("ui_seen_ago") if isinstance(h, dict) else "missing"
+        r.check("GET /api/health -> 200 {ui_seen_ago: seconds or null}",
+                status == 200 and isinstance(h, dict) and (ago is None or (is_num(ago) and ago >= 0)),
+                "%s %r" % (status, h))
+
     status, _, h = b.get_json("/api/help")
     docs = h.get("docs") if isinstance(h, dict) else None
     ok = status == 200 and isinstance(docs, list) and all(

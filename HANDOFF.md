@@ -102,6 +102,19 @@ Each step makes more of the UI work, and you can watch it happen on the screen.
 
 ## Deploying on the device
 
+**Bench demos** use `deploy/autostart.sh` (see PI-QUICKSTART.md): the
+reference backend plus the kiosk, with a freeze watchdog, an optional lean
+mode and optional read-only SD card. Two things for the real backend:
+
+- **`GET /api/health`** (API.md, Kiosk watchdog) is what the watchdog reads.
+  It's optional, but without it a frozen screen stays frozen.
+- **With the SD card protected** (read-only, overlay file system), anything
+  the backend writes to disk is gone at the next boot. Settings, users and
+  logs that must survive need a writable place, such as a separate data
+  partition, or protection left off.
+
+**Production units:**
+
 ```sh
 sudo ./deploy/install.sh                       # UI + kiosk unit
 sudo ./deploy/install.sh --with-backend-unit   # also the backend unit template
