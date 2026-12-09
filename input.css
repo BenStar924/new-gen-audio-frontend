@@ -256,6 +256,21 @@ html.booting {
     cursor: pointer;
   }
   .lane-key-big.is-pressed { background: var(--color-alt); }
+  /* Wait timer, top right of a ringing or held lane's key. */
+  .lane-key-wait {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    background: var(--color-alt);
+    color: var(--color-dim);
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+  .lane-key-wait.is-next { background: var(--color-ink); color: #fff; }
   .lane-key-big.is-pressed::before { background: rgb(16 23 32 / 0.08); }
   .lane-key-title { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; max-width: 100%; }
   .lane-key-label {
