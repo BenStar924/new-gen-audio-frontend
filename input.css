@@ -268,10 +268,18 @@ html.booting {
   /* The rail menu slides out from behind the H and back. The one place
      with motion: transform and opacity only, composited by the GPU, so it
      costs the Pi almost nothing. */
-  .menu-slide     { transition: transform 150ms ease-out, opacity 150ms ease-out; }
-  .menu-slide-out { transition: transform 110ms ease-in, opacity 110ms ease-in; }
-  .menu-hidden    { transform: translateY(-3.5rem); opacity: 0; }
-  .menu-shown     { transform: translateY(0); opacity: 1; }
+  .menu-drawer {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    overflow: hidden;            /* the top edge is the H's bottom */
+    margin-top: -0.75rem;        /* cancel the rail's gap... */
+    padding: 0.75rem 0 0.35rem;  /* ...so the icons start right under the H */
+  }
+  .menu-slide     { transition: transform 160ms ease-out; }
+  .menu-slide-out { transition: transform 140ms ease-in; }
+  .menu-hidden    { transform: translateY(calc(-100% - 0.75rem)); }
+  .menu-shown     { transform: translateY(0); }
 
   /* The rail's menu: square icon buttons under the H. */
   .rail-btn {
@@ -296,11 +304,35 @@ html.booting {
   }
   .logo-button[aria-expanded="true"] { box-shadow: 0 0 0 3px var(--color-navy-tint); }
 
+  /* While a lane has a call the whole key takes its colour: full while it
+     rings or is on hold, pale while it's busy on another console. The fill
+     is steady (only the small call light blinks), so the Pi repaints a
+     circle, not the whole key, on every blink. Text takes the lane's ink
+     colour (black or white, whichever reads best on it); the light gets a
+     white rim so it stands out from the fill. */
+  .lane-key-big.key-ringing,
+  .lane-key-big.key-held {
+    background: var(--lane);
+    border-color: var(--lane-ring);
+  }
+  .lane-key-big.key-busy {
+    background: var(--lane-soft);
+    border-color: var(--lane-ring);
+  }
+  .lane-key-big.key-ringing :is(.lane-key-label, .lane-key-name, .lane-key-number),
+  .lane-key-big.key-held :is(.lane-key-label, .lane-key-name, .lane-key-number) {
+    color: var(--lane-ink);
+  }
+  .lane-key-big.key-ringing .call-light,
+  .lane-key-big.key-held .call-light {
+    border-color: #fff;
+  }
+
   /* Wait timer, top right of a ringing or held lane's key. */
   .lane-key-wait {
     position: absolute;
-    top: 5px;
-    right: 5px;
+    top: 10px;
+    right: 10px;
     padding: 1px 6px;
     border-radius: 9999px;
     background: var(--color-alt);
@@ -314,19 +346,19 @@ html.booting {
   .lane-key-big.is-pressed::before { background: rgb(16 23 32 / 0.08); }
   .lane-key-title { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; max-width: 100%; }
   .lane-key-label {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.16em;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--color-dim);
+    color: var(--color-ink);
   }
   /* A custom lane name, in place of the "LANE" label: up to two lines,
      then cut off. */
   .lane-key-name {
     max-width: 100%;
     padding: 0 0.4rem;
-    font-size: 13px;
-    font-weight: 700;
+    font-size: 15px;
+    font-weight: 800;
     line-height: 1.15;
     text-align: center;
     color: var(--color-ink);
@@ -336,7 +368,7 @@ html.booting {
     -webkit-box-orient: vertical;
     overflow-wrap: anywhere;
   }
-    .lane-key-number { font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+    .lane-key-number { font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
   .lane-key-fault { background: var(--color-alt); color: var(--color-mute); }
 
   /* The call light: a round indicator in the lane's colour with a line
@@ -367,6 +399,7 @@ html.booting {
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  .lane-key-big .call-icon { stroke-width: 2.25; }
   .call-fault-mark { font-size: 1em; font-weight: 700; }
 
   .led-off   { background: var(--color-surface); color: var(--lane-ring); }

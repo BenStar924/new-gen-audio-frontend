@@ -552,10 +552,12 @@ document.addEventListener("alpine:init", function () {
          rather than percentages: the LED must stay round whichever of the
          tile's width or height is the tighter one. */
       /* Pixel sizes of the number and the call light on a lane button. */
+      /* Lane key sizes in px: the "LANE" label, the number, the call
+         light, and its ring. */
       get laneSize() {
-        if (this.laneRows === 2) return { num: 30, light: 44 };
-        if (this.laneCols <= 4) return { num: 56, light: 76 };
-        return { num: 40, light: 58 };
+        if (this.laneRows === 2) return { label: 13, num: 34, light: 44, ring: 3 };
+        if (this.laneCols <= 4) return { label: 20, num: 64, light: 76, ring: 5 };
+        return { label: 16, num: 46, light: 58, ring: 4 };
       },
 
       get otherLanes() {
