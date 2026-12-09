@@ -353,8 +353,9 @@ Each runs on every push (`.github/workflows/ci.yml`):
 
 | Command | Checks |
 | --- | --- |
-| `python3 contract-test.py --bench ...` | The backend against API.md, on the mock and on the Pi hardware layer (built in CI). Ends with progress in HANDOFF.md's build order |
+| `python3 contract-test.py --bench ...` | The backend against API.md (on the mock in CI). Ends with progress in HANDOFF.md's build order |
 | `npm run test:screens` | Every screen fits every supported panel size, with 1, 6 and 15 lanes |
+| `python3 tests/pi_hardware_test.py` | The Pi hardware layer's I2C messages to and from a fake Master Controller, through the real backend; and that the compiled C layer loads |
 | `npm run test:interactions` | Hang up's stray-tap guard, calls opening at the tap and refused calls going back, lane wait timers, the moving screensaver, and tap timing |
 
 ## Before shipping

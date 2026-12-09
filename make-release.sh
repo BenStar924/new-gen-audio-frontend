@@ -37,7 +37,7 @@ STAGE="dist/$NAME"
 rm -rf "$STAGE" "dist/$NAME.tar.gz"
 mkdir -p "$STAGE"
 
-cp -R www deploy src hubs_hw api-examples tools "$STAGE/"
+cp -R www deploy src hubs_hw api-examples tools tests "$STAGE/"
 find "$STAGE" -name __pycache__ -prune -exec rm -rf {} +
 cp kiosk.sh contract-test.py dev-server.py HANDOFF.md API.md README.md PI-QUICKSTART.md \
    CMakeLists.txt toolchain-pi.cmake "$STAGE/"

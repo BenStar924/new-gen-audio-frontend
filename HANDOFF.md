@@ -16,18 +16,41 @@ reports what happened through `poll()`:
 | --- | --- |
 | `hubs_hw/__init__.py` | The interface: every method, what it must do, and the rules (be quick, never raise for an ordinary failure, report faults as codes) |
 | `hubs_hw/mock.py` | Pretend hardware: the demo, the tests, a laptop. Records every call; `GET /api/sim/hardware` shows them |
-| `hubs_hw/pi.py` | **Your work.** The console's hardware through the C layer in `src/hardware`, built as `libhubshw.so`. What the C layer already does is wired up; the rest is marked `TODO(...)` |
+| `hubs_hw/pi.py` | The real console: its own hardware (amplifier mute, mic, volume, backlight) through the C layer in `src/hardware`, built as `libhubshw.so`, and the Master Controller by I2C messages. What's left is marked `TODO(...)` |
+| `hubs_hw/protocol.py` | **The message format.** The only file that knows the bytes |
 
-The TODOs in `pi.py`, roughly in order of value:
+**How the console talks to the Master Controller:** the backend writes an I2C
+message to the console's A2B transceiver, and the A2B network (already done;
+nothing here touches it) carries it to the Master Controller. The Master
+Controller's messages come back the same way. So:
 
-1. **`TODO(lanes)`**: report lanes ringing and going quiet (`("lane", "lane-3", "ringing")`), and other consoles' calls as `busy`/`held`. Until then nothing rings on the real device.
+| Console sends | When |
+| --- | --- |
+| `call` (lane) | A lane is tapped: answer it if it's ringing, otherwise call it |
+| `hold` / `hangup` (lane) | Hold or Hang up during a call |
+| `restart_audio` (lane) | Troubleshooting → Restart lane audio (Master Console) |
+| `ping` | Nothing heard for 2 s: "are you there?" |
+
+| Console receives | Effect |
+| --- | --- |
+| `lane_state` (lane, idle / ringing / busy / held) | The lane key's light; busy and held are other consoles' calls |
+| anything (or `pong`) | The link is up: the status light's `a2b` and `master_link` stay green; 5 s of silence turns them red |
+
+Lanes are named by their place on the chain (`lane-3` → 3), not the number a
+site shows (Settings can renumber them). The lane mux in `src/hardware`
+(`hw_select_lane`) isn't used: the Master Controller connects lane audio.
+
+The TODOs, roughly in order of value:
+
+1. **`TODO(protocol)`** in `protocol.py`: the real message format (I2C address, registers, bytes). The layout there now is a placeholder. Once it's right, calls, hold, hang-up, lanes ringing, other consoles' calls and lane audio restarts all work; nothing else needs to change.
 2. **`TODO(xvf3800)`**: the volume register (`hw_set_volume` in `src/hardware/i2c.c`) and the Engineering parameters.
-3. **`TODO(a2b)`**: routing lanes beyond the two-line mux (1-4), and restarting a lane's audio.
-4. **`TODO(audio-routing)`** and **`TODO(headset-detect)`**: speaker/headset switching, and offering the headset only while it's plugged in.
-5. **`TODO(master-link)`** and **`TODO(usb)`**: the Master Controller heartbeat, and mounting a USB drive for the log export.
+3. **`TODO(audio-routing)`** and **`TODO(headset-detect)`**: speaker/headset switching, and offering the headset only while it's plugged in.
+4. **`TODO(usb)`**: mounting a USB drive for the log export.
 
 Each unfinished one reports itself honestly, as a fault code on the
 Troubleshooting screen, rather than pretending to work.
+`tests/pi_hardware_test.py` checks all of it against a fake Master Controller
+(the bus kept in memory); add a case there when you change the protocol.
 
 **The loop:**
 
@@ -35,20 +58,21 @@ Troubleshooting screen, rather than pretending to work.
 # on the Pi
 sudo apt install cmake libgpiod-dev
 cmake -S . -B build && cmake --build build --target hubshw
+python3 tests/pi_hardware_test.py           # the message path, against a fake Master Controller
 python3 dev-server.py --hardware pi          # add --sim to still drive lanes from /demo
-python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468
+python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468   # needs the Master Controller up
 ```
 
 On a laptop, `python3 dev-server.py` runs the same backend on the mock, and
 `tools/build-libgpiod.sh` builds libgpiod v2 where the distribution has only
-v1. CI builds the C layer and runs the contract test on `--hardware pi` too.
+v1. CI builds the C layer and runs `tests/pi_hardware_test.py` against it.
 
 To put it on the console at boot: `sudo ./deploy/autostart.sh install --hardware pi`
 (it builds `libhubshw.so` itself). PI-QUICKSTART.md has the rest.
 
 **Still the backend's job, beyond hardware:** keeping users, settings and
 Engineering values on disk (they're in memory now and reset on restart),
-the real engineering code, and the Master Controller link between consoles.
+and the real engineering code.
 
 ## Writing your own backend instead
 

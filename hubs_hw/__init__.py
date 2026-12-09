@@ -52,8 +52,9 @@ class Hardware:
         amplifier and set the mic. Return True if the audio path is up."""
         return True
 
-    def disconnect(self):
-        """End the call's audio: amplifier muted, mic off, lane released."""
+    def disconnect(self, hold=False):
+        """End the call: amplifier muted, mic off, and the lane released, or
+        put on hold if `hold` (the lane then shows as held everywhere)."""
 
     def set_mic(self, live):
         """Mic on (True) or off (False) during a call."""
@@ -105,9 +106,9 @@ class Hardware:
         world since the last call, as a list of events:
 
             ("lane", "lane-3", "ringing")   a lane's call state: idle,
-                                            ringing, busy or held (busy and
-                                            held come from other consoles
-                                            via the Master Controller)
+                                            ringing, busy or held, as the
+                                            Master Controller reports it
+                                            (busy and held: other consoles)
             ("codes", "lane-3", [{"code": "MIC-FAIL", "severity": "error",
                                   "text": "Lane microphone not responding"}])
                                             a device's fault codes (replaces

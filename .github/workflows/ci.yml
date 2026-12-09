@@ -40,13 +40,10 @@ jobs:
           tools/build-libgpiod.sh "$RUNNER_TEMP/gpiod"
           PKG_CONFIG_PATH="$RUNNER_TEMP/gpiod/lib/pkgconfig" cmake -S . -B build
           cmake --build build --target hubshw
-      - name: Contract test against the backend on the Pi hardware layer
-        # No console hardware on the runner: the layer reports it absent and
-        # the backend must still keep the whole contract.
-        run: |
-          python3 dev-server.py 8000 --hardware pi &
-          sleep 1
-          python3 contract-test.py --bench --dev-password 9999 --engineering-code 2468
+      - name: The Pi hardware layer against a fake Master Controller
+        # Calls, hold, hang-up, lanes ringing and the link heartbeat, as I2C
+        # messages, through the real backend; and the compiled library loads.
+        run: HUBS_HW_LIB=build/libhubshw.so python3 tests/pi_hardware_test.py
 
   screen-sizes:
     runs-on: ubuntu-latest

@@ -587,7 +587,7 @@ def require_settings(capability="settings"):
 
 def end_call(new_state):
     call = state["call"]
-    HW.disconnect()
+    HW.disconnect(hold=new_state == "held")
     lane = find_device(call["lane"])
     if lane:
         lane["call"] = {"state": new_state, "since": time.time() if new_state == "held" else None}

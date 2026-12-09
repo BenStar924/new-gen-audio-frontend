@@ -28,8 +28,8 @@ class MockHardware(Hardware):
                      volume=volume, output=output, mic_live=mic_live)
         return True
 
-    def disconnect(self):
-        self._record("disconnect")
+    def disconnect(self, hold=False):
+        self._record("disconnect", hold=hold)
 
     def set_mic(self, live):
         self._record("set_mic", live=live)
