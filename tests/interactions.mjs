@@ -67,9 +67,9 @@ const checks = {
     await page.waitForSelector("main[data-view='call']", { state: "visible" });
     await sleep(800);
     const [x, y] = await centre(page, "[aria-label='Hang up']");
-    // Four taps over ~0.6 s, inside the 0.8 s guard. The later ones matter:
+    // Three taps over ~0.3 s, inside the 0.5 s guard. The later ones matter:
     // by then lane 6 shows as idle again, so an unguarded tap would call it.
-    for (let i = 0; i < 4; i++) { await tapAt(page, x, y); await sleep(200); }
+    for (let i = 0; i < 3; i++) { await tapAt(page, x, y); await sleep(150); }
     await sleep(1500);
     const s = await status(base);
     const active = s.devices.filter((d) => d.call && d.call.state === "active").map((d) => d.id);

@@ -26,7 +26,7 @@
   <aside x-show="view === 'main'" class="relative z-40 flex flex-col items-center gap-3 shrink-0 w-16 py-2.5" data-testid="rail">
     <button type="button" class="logo-button relative z-10 shrink-0 w-11 h-11 rounded-[11px]" aria-label="Menu"
             data-testid="menu-button" :aria-expanded="menuOpen ? 'true' : 'false'"
-            x-on:pointerdown.prevent.throttle.250ms="menuOpen = !menuOpen">
+            x-on:pointerdown.prevent.throttle.150ms="menuOpen = !menuOpen">
       <svg class="w-11 h-11" viewBox="0 0 48 48" aria-hidden="true">
         <rect x="1" y="1" width="46" height="46" rx="11" fill="#fff"/>
         <path fill="#2B2A5E" d="M14 13h6.5v8.5h7V13H34v22h-6.5v-8.6h-7V35H14z"/>
@@ -45,11 +45,11 @@
          once: no animation, which the Pi can't draw smoothly. -->
     <nav x-show="menuOpen" class="flex flex-col items-center gap-2" aria-label="Menu" data-testid="menu">
       <button type="button" class="btn rail-btn" aria-label="Troubleshooting"
-              x-show="can('troubleshooting')" x-on:pointerdown.prevent.throttle.250ms="go('troubleshooting')">
+              x-show="can('troubleshooting')" x-on:pointerdown.prevent.throttle.150ms="go('troubleshooting')">
         <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/></svg>
       </button>
       <button type="button" class="btn rail-btn" aria-label="Settings"
-              x-show="can('settings')" x-on:pointerdown.prevent.throttle.250ms="go('settings')">
+              x-show="can('settings')" x-on:pointerdown.prevent.throttle.150ms="go('settings')">
         <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.7l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.7L4.5 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.7l2 3.4c.1.2.4.3.6.2l2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.5l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.7L19.4 13ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
       </button>
     </nav>
@@ -74,7 +74,7 @@
             <template x-for="lane in ringingLanes" :key="lane.id">
               <button type="button" class="btn btn-go" :style="laneVars(lane)"
                       :aria-label="'Answer lane ' + lane.number"
-                      x-on:pointerup.prevent.throttle.250ms="tapLane(lane)">
+                      x-on:pointerup.prevent.throttle.150ms="tapLane(lane)">
                 <span class="call-light led-fast w-8 h-8 text-xs font-bold" aria-hidden="true" x-text="lane.number"></span>
                 <span x-text="'Answer Lane ' + lane.number"></span>
               </button>
@@ -94,13 +94,13 @@
       </div>
 
       <button type="button" class="btn btn-sm self-start" aria-label="Restart console software"
-              x-on:pointerup.prevent.throttle.250ms="askReboot()">Restart software</button>
+              x-on:pointerup.prevent.throttle.150ms="askReboot()">Restart software</button>
     </section>
 
     <section class="card flex flex-col gap-2 p-3 min-h-0" aria-label="Log in">
       <span class="eyebrow">Log in</span>
       <button type="button" class="btn justify-start text-left" aria-label="Enter your name"
-              x-on:pointerup.prevent.throttle.250ms="editUsername()">
+              x-on:pointerup.prevent.throttle.150ms="editUsername()">
         <span class="truncate" :class="login.username ? 'text-txt' : 'text-mute'"
               x-text="login.username || 'Tap to enter your name'"></span>
       </button>
@@ -150,7 +150,7 @@
       <template x-for="lane in lanes" :key="lane.id">
         <button type="button" class="lane-key-big" :class="(lane.health === 'error' ? 'lane-key-fault ' : '') + 'key-' + laneState(lane)"
                 :style="laneVars(lane)" :data-lane="lane.number" :aria-label="ledLabel(lane)"
-                x-on:pointerup.prevent.throttle.250ms="tapLane(lane)">
+                x-on:pointerup.prevent.throttle.150ms="tapLane(lane)">
           <!-- Default: "LANE" over the number reads "Lane N". A custom name
                replaces the word; the number always stays. -->
           <!-- How long it has been ringing or on hold. The longest-waiting
@@ -196,7 +196,7 @@
           <button type="button" class="btn flex-1 flex-col gap-0.5 min-h-20" aria-label="Mute microphone"
                   :aria-pressed="call && call.mic_muted"
                   :class="call && call.mic_muted ? 'btn-warn' : ''"
-                  x-on:pointerup.prevent.throttle.250ms="toggleMic()">
+                  x-on:pointerup.prevent.throttle.150ms="toggleMic()">
             <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z"/>
               <path d="M18 11a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.9V22h2v-3.1A8 8 0 0 0 20 11h-2Z"/>
@@ -207,7 +207,7 @@
           <!-- Hold ends this console's audio; the lane slow-blinks on every
                console until someone calls it back. -->
           <button type="button" class="btn flex-1 flex-col gap-0.5 min-h-20" aria-label="Hold"
-                  x-on:pointerup.prevent.throttle.250ms="holdCall()">
+                  x-on:pointerup.prevent.throttle.150ms="holdCall()">
             <svg class="w-7 h-7 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zM13 5h3v14h-3z"/></svg>
             <span class="text-sm font-extrabold">Hold</span>
           </button>
@@ -236,7 +236,7 @@
               <button type="button" class="btn btn-sm flex-1" :aria-label="'Output ' + o.name"
                       :aria-pressed="call && call.output === o.id"
                       :class="call && call.output === o.id ? 'btn-selected' : ''"
-                      x-on:pointerup.prevent.throttle.250ms="setOutput(o.id)" x-text="o.name"></button>
+                      x-on:pointerup.prevent.throttle.150ms="setOutput(o.id)" x-text="o.name"></button>
             </template>
           </div>
         </div>
@@ -271,19 +271,19 @@
           x-on:pointerdown="logoPressStart()" x-on:pointerup="logoPressEnd()"
           x-on:pointercancel="logoPressEnd()" x-on:pointerleave="logoPressEnd()">Troubleshooting</h2>
       <button type="button" class="btn btn-sm" aria-label="Download log"
-              x-on:pointerup.prevent.throttle.250ms="exportLog()">Download log</button>
+              x-on:pointerup.prevent.throttle.150ms="exportLog()">Download log</button>
       <button type="button" class="btn btn-sm" aria-label="Help"
-              x-on:pointerdown.prevent.throttle.250ms="go('help')">Help</button>
+              x-on:pointerdown.prevent.throttle.150ms="go('help')">Help</button>
       <!-- Code-locked audio tuning. Master only: its values are set centrally. -->
       <button type="button" class="btn btn-sm" aria-label="Engineering" x-show="isMaster"
-              x-on:pointerup.prevent.throttle.250ms="enterEngineering()">
+              x-on:pointerup.prevent.throttle.150ms="enterEngineering()">
         <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9V7A5 5 0 0 0 7 7v2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2ZM9 7a3 3 0 0 1 6 0v2H9V7Z"/></svg>
         Engineering
       </button>
       <button type="button" class="btn btn-sm" aria-label="Restart console software"
-              x-on:pointerup.prevent.throttle.250ms="askReboot()">Restart software</button>
+              x-on:pointerup.prevent.throttle.150ms="askReboot()">Restart software</button>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Close troubleshooting"
-              x-on:pointerdown.prevent.throttle.250ms="go('main')">Done</button>
+              x-on:pointerdown.prevent.throttle.150ms="go('main')">Done</button>
     </div>
 
     <!-- A2B chain, Master only: every device in cable order from the Master
@@ -300,7 +300,7 @@
                   :class="(chainSelected === d.id ? 'border-ink bg-line-d ' : 'border-line bg-alt ') + (chainOrigin === d.id ? 'chain-origin' : '')"
                   :aria-label="deviceName(d) + ', ' + d.health"
                   :data-chain="d.id"
-                  x-on:pointerup.prevent.throttle.250ms="chainSelected = (chainSelected === d.id ? '' : d.id)">
+                  x-on:pointerup.prevent.throttle.150ms="chainSelected = (chainSelected === d.id ? '' : d.id)">
             <span class="absolute top-0.5 left-1 text-[8px] font-bold text-mute tabular-nums" x-text="index + 1"></span>
             <span x-show="d.kind === 'lane'" class="w-4 h-4 rounded-sm" style="background:var(--lane)" aria-hidden="true"></span>
             <svg x-show="d.kind === 'console'" class="w-4 h-4 fill-ink" viewBox="0 0 24 24" aria-hidden="true">
@@ -355,7 +355,7 @@
             <p x-show="chainSelectedDevice && !chainSelectedDevice.codes.length" class="text-xs text-dim">No active codes.</p>
             <button type="button" class="btn btn-sm self-start mt-1" aria-label="Restart lane audio"
                     x-show="chainSelectedDevice && chainSelectedDevice.kind === 'lane' && can('restart_lane_audio')"
-                    x-on:pointerup.prevent.throttle.250ms="chainSelectedDevice && restartLaneAudio(chainSelectedDevice)">Restart lane audio</button>
+                    x-on:pointerup.prevent.throttle.150ms="chainSelectedDevice && restartLaneAudio(chainSelectedDevice)">Restart lane audio</button>
           </div>
         </template>
       </section>
@@ -370,11 +370,11 @@
       <template x-for="doc in help.docs" :key="doc.id">
         <button type="button" class="btn btn-sm justify-start text-left"
                 :class="help.doc && help.doc.id === doc.id ? 'btn-selected' : ''"
-                x-on:pointerup.prevent.throttle.250ms="openHelp(doc)" x-text="doc.title"></button>
+                x-on:pointerup.prevent.throttle.150ms="openHelp(doc)" x-text="doc.title"></button>
       </template>
       <p x-show="!help.docs.length" class="text-xs text-dim">No manuals installed.</p>
       <button type="button" class="btn btn-sm btn-primary mt-auto" aria-label="Back to troubleshooting"
-              x-on:pointerdown.prevent.throttle.250ms="go('troubleshooting')">Back</button>
+              x-on:pointerdown.prevent.throttle.150ms="go('troubleshooting')">Back</button>
     </section>
     <section class="card flex flex-col gap-2 p-2.5 min-h-0">
       <div class="flex-1 min-h-0 flex items-center justify-center bg-alt rounded-lg overflow-hidden">
@@ -386,12 +386,12 @@
       </div>
       <div x-show="help.doc" class="flex items-center justify-between gap-2 shrink-0">
         <button type="button" class="btn btn-sm" aria-label="Previous page" :disabled="help.page <= 0"
-                x-on:pointerdown.prevent.throttle.250ms="help.page--">&lsaquo; Prev</button>
+                x-on:pointerdown.prevent.throttle.150ms="help.page--">&lsaquo; Prev</button>
         <span class="text-xs font-bold tabular-nums"
               x-text="help.doc ? 'Page ' + (help.page + 1) + ' of ' + help.doc.pages.length : ''"></span>
         <button type="button" class="btn btn-sm" aria-label="Next page"
                 :disabled="!help.doc || help.page >= help.doc.pages.length - 1"
-                x-on:pointerdown.prevent.throttle.250ms="help.page++">Next &rsaquo;</button>
+                x-on:pointerdown.prevent.throttle.150ms="help.page++">Next &rsaquo;</button>
       </div>
     </section>
   </main>
@@ -404,16 +404,16 @@
           x-text="dev.mode === 'applog' ? 'Developer · Application log' : dev.mode === 'terminal' ? 'Developer · Terminal' : 'Developer'"></h2>
       <span class="text-[11px] text-dim tabular-nums" x-text="'UI ' + uiVersion + ' · API v' + apiVersion + (backendApi !== null ? ' (backend v' + backendApi + ')' : '') + ' · ' + displayText"></span>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Exit developer"
-              x-on:pointerdown.prevent.throttle.250ms="exitDeveloper()">Exit</button>
+              x-on:pointerdown.prevent.throttle.150ms="exitDeveloper()">Exit</button>
     </div>
 
     <div x-show="!dev.mode" class="flex-1 min-h-0 grid grid-cols-2 gap-2.5">
       <button type="button" class="btn flex-col h-full text-lg" aria-label="Open terminal"
-              x-on:pointerup.prevent.throttle.250ms="chooseDev('terminal')">
+              x-on:pointerup.prevent.throttle.150ms="chooseDev('terminal')">
         <span class="mono text-3xl">&gt;_</span><span>Terminal</span>
       </button>
       <button type="button" class="btn flex-col h-full text-lg" aria-label="Open application log"
-              x-on:pointerup.prevent.throttle.250ms="chooseDev('applog')">
+              x-on:pointerup.prevent.throttle.150ms="chooseDev('applog')">
         <span class="mono text-3xl">≡</span><span>Application log</span>
       </button>
     </div>
@@ -455,21 +455,21 @@
         <button type="button" class="btn btn-sm flex-col items-start justify-center gap-0 text-left leading-tight" :data-target="t.id"
                 :aria-label="t.label" :aria-pressed="eng.target === t.id"
                 :class="eng.target === t.id ? 'btn-selected' : ''"
-                x-on:pointerdown.prevent.throttle.250ms="eng.target = t.id">
+                x-on:pointerdown.prevent.throttle.150ms="eng.target = t.id">
           <span x-text="t.label"></span>
           <span x-show="t.sub" class="text-[10px] font-semibold opacity-70" x-text="t.sub"></span>
         </button>
       </template>
       <p class="mt-auto text-[10px] text-dim leading-snug" x-text="syncText"></p>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Lock engineering"
-              x-on:pointerdown.prevent.throttle.250ms="exitEngineering()">Lock &amp; exit</button>
+              x-on:pointerdown.prevent.throttle.150ms="exitEngineering()">Lock &amp; exit</button>
     </nav>
 
     <section class="card flex flex-col p-3 min-h-0 overflow-y-auto">
       <div class="flex items-center gap-2 shrink-0">
         <h2 class="eyebrow text-[11px] mr-auto" x-text="'Engineering · ' + engTargetLabel"></h2>
         <button type="button" class="btn btn-sm" aria-label="Restore defaults" x-show="eng.data"
-                x-on:pointerup.prevent.throttle.250ms="restoreEngDefaults()">Restore defaults</button>
+                x-on:pointerup.prevent.throttle.150ms="restoreEngDefaults()">Restore defaults</button>
       </div>
       <p x-show="!eng.data" class="text-sm text-dim mt-2">Loading&hellip;</p>
       <p x-show="eng.data && !engGroups.length" class="text-sm text-dim mt-2">Nothing to set here.</p>
@@ -489,7 +489,7 @@
                 <button type="button" class="btn btn-sm w-20 shrink-0" :aria-label="param.label"
                         :aria-pressed="engValue(param) === true"
                         :class="engValue(param) ? 'btn-selected' : ''"
-                        x-on:pointerup.prevent.throttle.250ms="setEng(param, !engValue(param))"
+                        x-on:pointerup.prevent.throttle.150ms="setEng(param, !engValue(param))"
                         x-text="engValue(param) ? 'On' : 'Off'"></button>
               </template>
 
@@ -511,7 +511,7 @@
                     <button type="button" class="btn btn-sm" :aria-label="param.label + ' ' + o.label"
                             :aria-pressed="engValue(param) === o.id"
                             :class="engValue(param) === o.id ? 'btn-selected' : ''"
-                            x-on:pointerup.prevent.throttle.250ms="setEng(param, o.id)" x-text="o.label"></button>
+                            x-on:pointerup.prevent.throttle.150ms="setEng(param, o.id)" x-text="o.label"></button>
                   </template>
                 </div>
               </template>
@@ -543,11 +543,11 @@
         <button type="button" class="btn btn-sm justify-start"
                 :aria-pressed="settingsTab === tab.id"
                 :class="settingsTab === tab.id ? 'btn-selected' : ''"
-                x-on:pointerdown.prevent.throttle.250ms="settingsTab = tab.id" x-text="tab.label"></button>
+                x-on:pointerdown.prevent.throttle.150ms="settingsTab = tab.id" x-text="tab.label"></button>
       </template>
       <p class="mt-auto text-[10px] text-dim leading-snug" x-text="syncText"></p>
       <button type="button" class="btn btn-sm btn-primary" aria-label="Close settings"
-              x-on:pointerdown.prevent.throttle.250ms="go('main')">Done</button>
+              x-on:pointerdown.prevent.throttle.150ms="go('main')">Done</button>
     </nav>
 
     <section class="card flex flex-col gap-2 p-2.5 min-h-0 overflow-y-auto" x-show="settings">
@@ -559,15 +559,15 @@
             <div class="flex items-center gap-2.5 py-1 border-b border-line-d" :style="laneVars(lane)">
               <span class="call-light led-on w-8 h-8 text-xs font-bold tabular-nums shrink-0" aria-hidden="true" x-text="lane.number"></span>
               <button type="button" class="btn btn-sm flex-1 min-w-0 justify-start" :aria-label="'Name for ' + lane.id"
-                      x-on:pointerup.prevent.throttle.250ms="editLaneName(lane)">
+                      x-on:pointerup.prevent.throttle.150ms="editLaneName(lane)">
                 <span class="truncate" :class="lane.name ? '' : 'text-mute'" x-text="laneName(lane)"></span>
               </button>
               <button type="button" class="btn btn-sm w-24 justify-between shrink-0" :aria-label="'Number for ' + lane.id"
-                      x-on:pointerup.prevent.throttle.250ms="editLaneNumber(lane)">
+                      x-on:pointerup.prevent.throttle.150ms="editLaneNumber(lane)">
                 <span>Lane</span><span class="text-base tabular-nums" x-text="lane.number"></span>
               </button>
               <button type="button" class="btn btn-sm w-32 shrink-0 justify-start capitalize" :aria-label="'Colour for ' + lane.id"
-                      x-on:pointerup.prevent.throttle.250ms="pickLaneColor(lane)">
+                      x-on:pointerup.prevent.throttle.150ms="pickLaneColor(lane)">
                 <span class="w-5 h-5 rounded-sm" style="background:var(--lane)"></span>
                 <span x-text="lane.color"></span>
               </button>
@@ -583,7 +583,7 @@
             <template x-for="c in settings.consoles" :key="c.id">
               <button type="button" class="btn btn-sm"
                       :class="settingsConsole === c.id ? 'btn-selected' : ''"
-                      x-on:pointerup.prevent.throttle.250ms="settingsConsole = c.id"
+                      x-on:pointerup.prevent.throttle.150ms="settingsConsole = c.id"
                       x-text="'Console ' + c.id.replace(/^\D+/, '') + (c.role === 'master' ? ' · Master' : '') + (c.id === consoleInfo.id ? ' · this' : '')"></button>
             </template>
           </div>
@@ -598,7 +598,7 @@
                   <template x-for="o in settingsConsoleObj.outputs" :key="o.id">
                     <button type="button" class="btn btn-sm"
                             :class="settingsConsoleObj.default_output === o.id ? 'btn-selected' : ''"
-                            x-on:pointerup.prevent.throttle.250ms="setConsoleDefault('default_output', o.id)" x-text="o.name"></button>
+                            x-on:pointerup.prevent.throttle.150ms="setConsoleDefault('default_output', o.id)" x-text="o.name"></button>
                   </template>
                 </div>
               </div>
@@ -628,7 +628,7 @@
           <div class="flex items-center justify-between mb-1">
             <span class="eyebrow">Users</span>
             <button type="button" class="btn btn-sm btn-primary" aria-label="Add user"
-                    x-on:pointerup.prevent.throttle.250ms="addUser()">Add user</button>
+                    x-on:pointerup.prevent.throttle.150ms="addUser()">Add user</button>
           </div>
           <template x-for="u in settings.users" :key="u.name">
             <div class="flex items-center gap-2 py-1 border-b border-line-d" :data-user="u.name">
@@ -637,9 +637,9 @@
               <template x-if="!u.builtin">
                 <div class="flex gap-1.5">
                   <button type="button" class="btn btn-sm" :aria-label="'Change role for ' + u.name"
-                          x-on:pointerup.prevent.throttle.250ms="changeRole(u)">Role</button>
+                          x-on:pointerup.prevent.throttle.150ms="changeRole(u)">Role</button>
                   <button type="button" class="btn btn-sm" :aria-label="'Reset PIN for ' + u.name"
-                          x-on:pointerup.prevent.throttle.250ms="resetPin(u)">Reset PIN</button>
+                          x-on:pointerup.prevent.throttle.150ms="resetPin(u)">Reset PIN</button>
                 </div>
               </template>
               <span x-show="u.builtin" class="text-[10px] text-dim w-[9.5rem] text-right">Built-in</span>
@@ -679,9 +679,9 @@
           <p class="text-sm text-dim">Lanes, console defaults, users and site settings.</p>
           <div class="flex gap-2.5">
             <button type="button" class="btn flex-1" aria-label="Save configuration"
-                    x-on:pointerup.prevent.throttle.250ms="saveConfig()">Save configuration</button>
+                    x-on:pointerup.prevent.throttle.150ms="saveConfig()">Save configuration</button>
             <button type="button" class="btn flex-1" aria-label="Restore configuration"
-                    x-on:pointerup.prevent.throttle.250ms="restoreConfig()">Restore saved</button>
+                    x-on:pointerup.prevent.throttle.150ms="restoreConfig()">Restore saved</button>
           </div>
           <p x-show="settingsResult" class="text-sm font-bold text-on" x-text="settingsResult"></p>
         </div>
@@ -697,7 +697,7 @@
               <button type="button" class="min-h-11 rounded-md border-2 cursor-pointer" :aria-label="'Brand ' + hue.name"
                       :style="'background:' + hue.hex"
                       :class="branding.brand && branding.brand.base === hue.hex ? 'border-ink' : 'border-transparent'"
-                      x-on:pointerup.prevent.throttle.250ms="setBrand(hue.hex, (branding.brand && branding.brand.shade) || 'base')"></button>
+                      x-on:pointerup.prevent.throttle.150ms="setBrand(hue.hex, (branding.brand && branding.brand.shade) || 'base')"></button>
             </template>
           </div>
           <div class="flex gap-2" x-show="branding.brand && branding.brand.base">
@@ -706,7 +706,7 @@
                       :aria-label="sh.label + ' shade'"
                       :style="'background:' + shadeSwatch(branding.brand.base, sh.id)"
                       :class="branding.brand.shade === sh.id ? 'border-ink' : 'border-transparent'"
-                      x-on:pointerup.prevent.throttle.250ms="setBrand(branding.brand.base, sh.id)">
+                      x-on:pointerup.prevent.throttle.150ms="setBrand(branding.brand.base, sh.id)">
                 <span class="px-1.5 rounded bg-surface text-ink" x-text="sh.label"></span>
               </button>
             </template>
@@ -714,7 +714,7 @@
           <div class="flex items-center justify-between gap-3 min-h-16">
             <span>Screen title</span>
             <button type="button" class="btn btn-sm max-w-[14rem]" aria-label="Edit title"
-                    x-on:pointerup.prevent.throttle.250ms="editTitle()"><span class="truncate" x-text="title"></span></button>
+                    x-on:pointerup.prevent.throttle.150ms="editTitle()"><span class="truncate" x-text="title"></span></button>
           </div>
         </div>
       </template>
@@ -742,10 +742,10 @@
       <p class="text-sm text-dim" x-text="confirmBox.body"></p>
       <div class="flex gap-2.5">
         <button type="button" class="btn flex-1" aria-label="Cancel"
-                x-on:pointerup.prevent.throttle.250ms="confirmBox.open = false">Cancel</button>
+                x-on:pointerup.prevent.throttle.150ms="confirmBox.open = false">Cancel</button>
         <button type="button" class="btn flex-1" aria-label="Confirm"
                 :class="confirmBox.danger ? 'btn-danger' : 'btn-primary'"
-                x-on:pointerup.prevent.throttle.250ms="confirmOk()" x-text="confirmBox.okLabel"></button>
+                x-on:pointerup.prevent.throttle.150ms="confirmOk()" x-text="confirmBox.okLabel"></button>
       </div>
     </div>
   </div>
@@ -760,7 +760,7 @@
                   :aria-label="opt.label"
                   :class="picker.value === opt.id ? 'btn-selected' : ''"
                   :style="picker.kind === 'color' ? laneVars({ color: opt.id }) : ''"
-                  x-on:pointerup.prevent.throttle.250ms="pickerChoose(opt.id)">
+                  x-on:pointerup.prevent.throttle.150ms="pickerChoose(opt.id)">
             <span x-show="picker.kind === 'color'" class="w-6 h-6 rounded-sm shrink-0 border border-line" style="background:var(--lane)"></span>
             <span class="flex flex-col min-w-0 leading-tight">
               <span class="capitalize" x-text="opt.label"></span>
@@ -770,7 +770,7 @@
         </template>
       </div>
       <button type="button" class="btn btn-sm" aria-label="Close picker"
-              x-on:pointerup.prevent.throttle.250ms="picker.open = false">Cancel</button>
+              x-on:pointerup.prevent.throttle.150ms="picker.open = false">Cancel</button>
     </div>
   </div>
 
@@ -804,9 +804,9 @@
         <button type="button" class="btn flex-1" aria-label="Backspace"
                 x-on:pointerup.prevent.throttle.120ms="kbBackspace()">Delete</button>
         <button type="button" class="btn flex-1" aria-label="Cancel entry"
-                x-on:pointerup.prevent.throttle.250ms="kbCancel()">Cancel</button>
+                x-on:pointerup.prevent.throttle.150ms="kbCancel()">Cancel</button>
         <button type="button" class="btn btn-go flex-1" aria-label="Accept entry"
-                x-on:pointerup.prevent.throttle.250ms="kbAccept()">Enter</button>
+                x-on:pointerup.prevent.throttle.150ms="kbAccept()">Enter</button>
       </div>
     </div>
   </div>

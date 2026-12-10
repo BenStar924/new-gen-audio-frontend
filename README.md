@@ -244,8 +244,8 @@ icon set is ever vendored as files).
 is the one thing on screen a theme can't repaint.
 
 **Taps are bound to `pointerup`, not `click`**, which doesn't fire reliably
-under WPE. Alpine's `.throttle` modifier is the duplicate-event guard: 250 ms
-on latching controls, 150 ms on steppers, and 120 ms on keypads.
+under WPE. Alpine's `.throttle` modifier is the duplicate-event guard: 150 ms
+on latching controls and steppers, and 120 ms on keypads.
 
 **Press feedback is a delegated pointer listener**, not `:active`, which sticks
 on some touch panels.
@@ -269,8 +269,8 @@ letter and a second tap locks caps. Passwords are typed exactly as entered.
 screen's App log shows them live.
 
 **No stray taps after a screen change.** For a moment after the screen
-changes, taps are ignored: 0.8 s after a call ends, because the lane keys
-appear where Hang up was and a repeated tap would call a lane, and 0.25 s
+changes, taps are ignored: 0.5 s after a call ends, because the lane keys
+appear where Hang up was and a repeated tap would call a lane, and 0.15 s
 after any other change (`callEndGuardMs` and `screenChangeGuardMs` in
 `TIMERS`). A press that starts inside that window stays
 ignored through its release. Hang up also takes one tap only: it shows

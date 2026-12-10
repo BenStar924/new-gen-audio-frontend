@@ -217,9 +217,11 @@ var TIMERS = {
   /* Taps are ignored for a moment after the screen changes, so taps meant
      for the old screen can't land on the new one: after a call ends the
      lane keys appear where Hang up was, and a second tap on Hang up would
-     otherwise call a lane. */
-  callEndGuardMs:          800,
-  screenChangeGuardMs:     250
+     otherwise call a lane. Kept short now that a screen draws in about
+     0.1 s on the Pi: long enough to swallow a double or triple tap on
+     Hang up, short enough not to eat the next deliberate tap. */
+  callEndGuardMs:          500,
+  screenChangeGuardMs:     150
 };
 
 /* The provisional capability matrix. The design doc defers the full
