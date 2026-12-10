@@ -496,6 +496,7 @@ def status_payload():
         "features": dict(state["features"]),
         "branding": copy.deepcopy(state["branding"]),
         "message": state["message"],
+        **({"bench": state["bench"]} if state.get("bench") and sim_enabled() else {}),
     }
 
 
@@ -1033,6 +1034,11 @@ def dispatch_sim(name, body):
         return {}
     if name == "service-panel":
         state["service_panel"] = need(body, "on", "bool")
+        return {}
+    if name == "bench":
+        # Ask the screen to run its drawing test (www/app.js runBench); the
+        # results land in the application log as "bench ..." lines.
+        state["bench"] = round(time.time(), 3)
         return {}
     if name == "sync":
         mark_sync()

@@ -399,6 +399,8 @@ document.addEventListener("alpine:init", function () {
       statusEpoch: 0,              /* bumped by each optimistic change */
       actionsInFlight: 0,          /* optimistic changes awaiting the backend */
       settingsFetched: false,
+      benchSeen: null,
+      benching: false,
       hangUpTimer: null,
       notice: "",
       noticeUntil: 0,
@@ -678,6 +680,71 @@ document.addEventListener("alpine:init", function () {
         this.saverMovedAt = Date.now();
       },
 
+      /* The drawing test, run on the device itself: how long the lanes screen
+         takes to appear (from Troubleshooting) with one part of it switched
+         off at a time, so the costly part shows up by its absence. Each
+         result goes to the application log as a "bench ..." line. It drives
+         the screen for about a minute and a half; it waits for an idle lanes
+         screen. */
+      runBench: function () {
+        var self = this;
+        if (this.benching || this.view !== "main") {
+          if (window.HUBS_LOG) window.HUBS_LOG("info", "bench skipped: the console isn't idle on the lanes screen");
+          return;
+        }
+        this.benching = true;
+        var variants = [
+          ["as it is", ""],
+          ["no key shadows", ".lane-key-big{box-shadow:none!important}"],
+          ["no rounded corners", ".lane-key-big{border-radius:0!important}"],
+          ["no LANE text or numbers", ".lane-key-title{visibility:hidden!important}"],
+          ["no phone circles", ".call-light{visibility:hidden!important}"],
+          ["no H strip", "[data-testid=rail]{visibility:hidden!important}"],
+          ["plain white keys", ".lane-key-big{box-shadow:none!important;border-radius:0!important}.lane-key-title,.call-light{visibility:hidden!important}"],
+          ["nothing on the lanes screen", "main[data-view=main],[data-testid=rail]{visibility:hidden!important}"]
+        ];
+        var style = document.createElement("style");
+        document.head.appendChild(style);
+        function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+        function painted() {
+          return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+        }
+        function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.floor(s.length / 2)]; }
+        function log(text) { if (window.HUBS_LOG) window.HUBS_LOG("info", "bench " + text); }
+        log("started: " + window.innerWidth + "x" + window.innerHeight + ", " + self.lanes.length + " lanes");
+        (async function () {
+          try {
+            for (var v = 0; v < variants.length; v++) {
+              style.textContent = variants[v][1];
+              await wait(600);
+              var open = [], back = [];
+              for (var round = 0; round < 3; round++) {
+                if (self.view !== "main" && self.view !== "troubleshooting") throw new Error("interrupted");
+                var t0 = performance.now();
+                self.go("troubleshooting");
+                await painted();
+                open.push(performance.now() - t0);
+                await wait(1200);
+                t0 = performance.now();
+                self.go("main");
+                await painted();
+                back.push(performance.now() - t0);
+                await wait(1200);
+              }
+              log(variants[v][0] + ": lanes appear in " + Math.round(median(back)) + " ms (" +
+                  back.map(Math.round).join(", ") + "); Troubleshooting opens in " + Math.round(median(open)) + " ms");
+            }
+            log("done");
+          } catch (e) {
+            log("stopped: " + e.message);
+          } finally {
+            style.remove();
+            self.benching = false;
+            self.go("main");
+          }
+        })();
+      },
+
       wake: function () {
         this.screensaver = false;
         this.lastActivity = Date.now();
@@ -778,6 +845,14 @@ document.addEventListener("alpine:init", function () {
         if (typeof data.service_panel === "boolean") take("servicePanel", data.service_panel);
         if (data.features) take("features", data.features);
         if (data.branding) take("branding", data.branding);
+        /* A drawing test requested from the device (POST /api/sim/bench):
+           a request already there when the page loads is not re-run. */
+        var bench = data.bench || 0;
+        if (this.benchSeen === null) this.benchSeen = bench;     /* first status */
+        else if (bench && bench !== this.benchSeen) {
+          this.benchSeen = bench;
+          this.runBench();
+        }
         if (typeof data.message === "string") take("message", data.message);
 
         /* v1 is Hamilton-branded only; a customer theme applies only once the
