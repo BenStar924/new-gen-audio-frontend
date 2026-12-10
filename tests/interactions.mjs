@@ -13,6 +13,8 @@
 //   presses nothing.
 // - Navigation buttons act on the press, and the finger's lift presses
 //   nothing on the screen that press opened.
+// - No blurred shadows or filters on the main screens: on the Pi Zero 2 W
+//   one under the lane keys cost 1.2 s per draw.
 // - Taps that change the screen are timed into the application log.
 //
 // Chromium comes from Playwright; to use one already on the machine, set
@@ -157,6 +159,26 @@ const checks = {
     await sleep(800);
     if ((await view(page)) !== "main") throw new Error("Done didn't go back to the lanes");
     if ((await status(base)).call) throw new Error("the lift after Done started a call");
+  },
+
+  async "No blurred shadows anywhere (each one costs the Pi about a second to draw)"(page, base) {
+    const views = ["main", "troubleshooting", "settings"];
+    const found = [];
+    for (const v of views) {
+      await page.evaluate((v) => Alpine.$data(document.body).go(v), v);
+      await sleep(700);
+      found.push(...await page.evaluate(() => [...document.querySelectorAll("*")].flatMap((el) => {
+        const cs = getComputedStyle(el), out = [];
+        // box-shadow: "color x y blur spread", several comma-separated
+        for (const shadow of (cs.boxShadow === "none" ? [] : cs.boxShadow.split(/,(?![^(]*\))/))) {
+          const px = shadow.match(/-?[\d.]+px/g) || [];
+          if (px.length >= 3 && parseFloat(px[2]) > 0) out.push((el.className || el.tagName) + ": " + shadow.trim());
+        }
+        if (cs.filter !== "none" || cs.backdropFilter && cs.backdropFilter !== "none") out.push((el.className || el.tagName) + ": filter");
+        return out;
+      })));
+    }
+    if (found.length) throw new Error("blurred shadows or filters: " + [...new Set(found)].slice(0, 5).join(" | "));
   },
 
   async "Taps that change the screen are timed into the application log"(page, base) {
