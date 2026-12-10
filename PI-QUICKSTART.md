@@ -49,7 +49,7 @@ devices on the network. Other options, which can be combined:
 
 | Option | Effect |
 | --- | --- |
-| `--splash` | Hides the boot text: a navy HUBS Audio screen from power-on until the UI appears |
+| `--splash` | A navy HUBS Audio screen from the moment the Pi powers on until the console appears: no rainbow square, no boot text, no login prompt flashing up. The first time needs an internet connection (it installs Raspberry Pi OS's splash package) |
 | `--screen 1024x600` | Only if the bottom or right of the UI is cut off (see section 5) |
 | `--lean` | Turns off background services a console doesn't need (Windows file sharing, printing, modem manager), which free memory and keep the UI quick. `remove` turns them back on |
 | `--hardware pi` | Uses the console's real hardware instead of pretend hardware (builds the hardware library during install). Only once the backend engineer's hardware code is ready; see HANDOFF.md |

@@ -141,6 +141,7 @@ remove_splash() {
         sed -i '/^# HUBS Audio boot splash$/{N;d;}' "$cfg"
         rm -f "$cfg.hubs-backup"
     fi
+    rm -rf /usr/share/plymouth/themes/hubs
 }
 
 # Services a console has no use for, which only take memory (Samba alone
@@ -214,6 +215,23 @@ Turn protection off, reboot, install, then turn it back on:
     echo "  copied the UI and backend to $DEST"
 
     mkdir -p "$LIB"
+    [ "$SPLASH" = 1 ] && install_splash
+
+    # With the splash, it stays on screen until the UI takes the display: the
+    # usual plymouth-quit (which clears it early, so boot text and the login
+    # prompt flash up) is replaced by quitting with --retain-splash just
+    # before the UI starts, the way desktop login screens do it.
+    if [ -f /usr/share/plymouth/themes/hubs/hubs.plymouth ] && command -v plymouth >/dev/null; then
+        SPLASH_AFTER="plymouth-start.service"
+        SPLASH_UNIT="# The boot splash hands over to the UI directly (see ExecStartPre).
+Conflicts=plymouth-quit.service
+OnFailure=plymouth-quit.service"
+        SPLASH_PRE="ExecStartPre=-+$(command -v plymouth) quit --retain-splash"
+    else
+        SPLASH_AFTER="plymouth-quit-wait.service"
+        SPLASH_UNIT=""
+        SPLASH_PRE=""
+    fi
 
     # An invisible pointer: a cursor theme whose every cursor is one clear
     # pixel. Cage and Cog both look cursors up by name in XCURSOR_PATH, so
@@ -437,15 +455,17 @@ StartLimitBurst=5
 # An empty file named no-kiosk on the SD card's boot partition skips the UI.
 ConditionPathExists=!$BOOT/no-kiosk
 Wants=hubs-backend.service dbus.socket systemd-logind.service
-After=hubs-backend.service systemd-user-sessions.service plymouth-quit-wait.service dbus.socket systemd-logind.service
+After=hubs-backend.service systemd-user-sessions.service $SPLASH_AFTER dbus.socket systemd-logind.service
 Conflicts=getty@tty7.service
 After=getty@tty7.service
+$SPLASH_UNIT
 
 [Service]
 User=$RUN_USER
 EnvironmentFile=-/etc/default/hubs-kiosk
 # Bring the UI's console to the front, and the login prompt back when the UI
 # stops ("+": as root, though the UI itself runs as $RUN_USER).
+$SPLASH_PRE
 ExecStartPre=+$CHVT 7
 ExecStart=$LIB/kiosk-run
 ExecStopPost=+$CHVT 1
@@ -468,7 +488,6 @@ EOF
 
     usermod -aG video,render,input "$RUN_USER" 2>/dev/null || true
 
-    [ "$SPLASH" = 1 ] && install_splash
     [ "$LEAN" = 1 ] && make_lean
 
     systemctl daemon-reload
