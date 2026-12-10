@@ -41,24 +41,18 @@
       <span class="status-dot status-badge" :class="'status-' + statusLevel" data-testid="status-light"
             role="status" :aria-label="statusLabel" :title="statusLabel"></span>
     </button>
-    <!-- The menu: icons only, in a drawer under the H. The drawer hides
-         anything above its top edge (the H's bottom), so the icons slide
-         down out of the H and back up into it. One movement (transform
-         only), which the Pi's GPU does cheaply; they take taps at once. -->
-    <div class="menu-drawer">
-      <nav x-show="menuOpen" class="flex flex-col items-center gap-2" aria-label="Menu" data-testid="menu"
-           x-transition:enter="menu-slide" x-transition:enter-start="menu-hidden" x-transition:enter-end="menu-shown"
-           x-transition:leave="menu-slide-out" x-transition:leave-start="menu-shown" x-transition:leave-end="menu-hidden">
-        <button type="button" class="btn rail-btn" aria-label="Troubleshooting"
-                x-show="can('troubleshooting')" x-on:pointerdown.prevent.throttle.250ms="go('troubleshooting')">
-          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/></svg>
-        </button>
-        <button type="button" class="btn rail-btn" aria-label="Settings"
-                x-show="can('settings')" x-on:pointerdown.prevent.throttle.250ms="go('settings')">
-          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.7l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.7L4.5 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.7l2 3.4c.1.2.4.3.6.2l2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.5l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.7L19.4 13ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
-        </button>
-      </nav>
-    </div>
+    <!-- The menu: icons only, under the H. They appear and disappear at
+         once: no animation, which the Pi can't draw smoothly. -->
+    <nav x-show="menuOpen" class="flex flex-col items-center gap-2" aria-label="Menu" data-testid="menu">
+      <button type="button" class="btn rail-btn" aria-label="Troubleshooting"
+              x-show="can('troubleshooting')" x-on:pointerdown.prevent.throttle.250ms="go('troubleshooting')">
+        <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M22.7 19 13.6 9.9c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4Z"/></svg>
+      </button>
+      <button type="button" class="btn rail-btn" aria-label="Settings"
+              x-show="can('settings')" x-on:pointerdown.prevent.throttle.250ms="go('settings')">
+        <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 0 0 .1-1 7.8 7.8 0 0 0-.1-1l2.1-1.6a.5.5 0 0 0 .1-.7l-2-3.4a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.5l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.4a.5.5 0 0 0 .1.7L4.5 11a7.8 7.8 0 0 0-.1 1 7.8 7.8 0 0 0 .1 1l-2.1 1.6a.5.5 0 0 0-.1.7l2 3.4c.1.2.4.3.6.2l2.5-1a7.6 7.6 0 0 0 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.5l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.4a.5.5 0 0 0-.1-.7L19.4 13ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+      </button>
+    </nav>
 
   </aside>
 

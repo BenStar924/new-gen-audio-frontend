@@ -119,9 +119,9 @@ html.booting {
   }
 
   button {
-    /* No transitions on buttons: the VideoCore GPU only does OpenGL ES 2.0
-       and has no frames to spare, and press feedback wants to be immediate.
-       (The one motion in the UI is the rail menu's slide, .menu-slide.) */
+    /* No transitions anywhere: the Pi can't draw them smoothly (the rail
+       menu's slide was tried and dropped frames), and press feedback wants
+       to be immediate. */
     transition: none !important;
     font: inherit;
   }
@@ -264,22 +264,6 @@ html.booting {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
-  /* The rail menu slides out from behind the H and back. The one place
-     with motion: transform and opacity only, composited by the GPU, so it
-     costs the Pi almost nothing. */
-  .menu-drawer {
-    display: flex;
-    justify-content: center;
-    width: 100%;
-    overflow: hidden;            /* the top edge is the H's bottom */
-    margin-top: -0.75rem;        /* cancel the rail's gap... */
-    padding: 0.75rem 0 0.35rem;  /* ...so the icons start right under the H */
-  }
-  .menu-slide     { transition: transform 160ms ease-out; }
-  .menu-slide-out { transition: transform 140ms ease-in; }
-  .menu-hidden    { transform: translateY(calc(-100% - 0.75rem)); }
-  .menu-shown     { transform: translateY(0); }
 
   /* The rail's menu: square icon buttons under the H. */
   .rail-btn {
