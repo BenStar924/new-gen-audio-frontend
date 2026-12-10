@@ -250,6 +250,18 @@ html.booting {
     cursor: pointer;
   }
   .lane-key-big.is-pressed { background: var(--color-alt); }
+  /* Screens. The lanes screen stays on the display in its own layer; the
+     others cover it, each in a layer of its own, so opening or closing one
+     never makes the Pi repaint the lanes. */
+  .screen-base { will-change: transform; }
+  .screen-over {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: var(--color-bg);
+    will-change: transform;
+  }
+
   /* The message bubble at the foot of the screen. */
   .toast {
     max-width: 80%;

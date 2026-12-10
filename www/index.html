@@ -23,7 +23,8 @@
        hex on purpose).
        Tap it: the menu (Troubleshoot and Settings, icons only). The rail is
        on the lanes screen only; every other screen has the full width. -->
-  <aside x-show="view === 'main'" class="relative z-40 flex flex-col items-center gap-3 shrink-0 w-16 py-2.5" data-testid="rail">
+  <aside class="relative z-40 flex flex-col items-center gap-3 shrink-0 w-16 py-2.5" data-testid="rail"
+         :class="view === 'main' ? '' : 'invisible'" :inert="view !== 'main'">
     <button type="button" class="logo-button relative z-10 shrink-0 w-11 h-11 rounded-[11px]" aria-label="Menu"
             data-testid="menu-button" :aria-expanded="menuOpen ? 'true' : 'false'"
             x-on:pointerdown.prevent.throttle.250ms="menuOpen = !menuOpen">
@@ -56,12 +57,12 @@
 
   </aside>
 
-  <div class="flex-1 min-w-0 min-h-0 flex flex-col px-1.5" :class="view === 'main' ? 'pl-0' : ''" data-testid="content">
+  <div class="flex-1 min-w-0 min-h-0 flex flex-col pr-1.5" data-testid="content">
 
   <!-- ============================= LOCKED =============================
        Only when the site requires login. Username (checked against the
        Master's list as soon as it is entered), then a 4-digit PIN. -->
-  <main x-show="view === 'locked'" data-view="locked" class="flex-1 min-h-0 grid grid-cols-[1fr_22rem] gap-2.5 p-2.5">
+  <main x-show="view === 'locked'" data-view="locked" class="screen-over px-4 flex-1 min-h-0 grid grid-cols-[1fr_22rem] gap-2.5 p-2.5">
     <section class="card flex flex-col gap-2.5 p-3 min-h-0">
       <p class="text-2xl font-extrabold text-ink tabular-nums" x-text="clockText"></p>
 
@@ -144,7 +145,11 @@
        (in a call on another console), fast blink with a pulse (ringing),
        slow blink (on hold). One touch anywhere on the button
        answers a ringing lane or calls an idle or held one. -->
-  <main x-show="view === 'main'" data-view="main" class="flex-1 min-h-0 flex flex-col p-2.5">
+  <!-- The lanes screen is never taken off the display: every other screen
+       opens on top of it (.screen-over), so coming back is just uncovering a
+       picture the Pi has already drawn. Repainting it from scratch took the
+       Pi Zero 2 W about 1.3 s. -->
+  <main data-view="main" class="screen-base flex-1 min-h-0 flex flex-col p-2.5" :inert="view !== 'main'">
     <div class="lane-grid flex-1 min-h-0"
          :style="'grid-template-columns:repeat(' + laneCols + ',minmax(0,1fr));grid-template-rows:repeat(' + laneRows + ',minmax(0,1fr))'">
       <template x-for="lane in lanes" :key="lane.id">
@@ -178,7 +183,7 @@
   <!-- =========================== ACTIVE CALL ===========================
        The only usable screen during a call. A restricted call (answered from
        the Locked screen without a PIN) gets hang up and volume only. -->
-  <main x-show="view === 'call'" data-view="call" class="flex-1 min-h-0 flex flex-col gap-2.5 p-2.5">
+  <main x-show="view === 'call'" data-view="call" class="screen-over px-4 flex-1 min-h-0 flex flex-col gap-2.5 p-2.5">
     <div class="flex-1 min-h-0 grid grid-cols-[13rem_1fr_11rem] gap-2.5">
       <section class="card flex flex-col items-center justify-center gap-2 p-2" :style="laneVars(callLane)">
         <span class="call-light led-on w-24 h-24" aria-hidden="true">
@@ -264,7 +269,7 @@
   </main>
 
   <!-- ========================= TROUBLESHOOTING ========================= -->
-  <main x-show="view === 'troubleshooting'" data-view="troubleshooting" class="flex-1 min-h-0 flex flex-col gap-2 p-2.5">
+  <main x-show="view === 'troubleshooting'" data-view="troubleshooting" class="screen-over px-4 flex-1 min-h-0 flex flex-col gap-2 p-2.5">
     <div class="flex items-center gap-2 shrink-0">
       <!-- Hidden Developer entry: hold this heading for 2 s. -->
       <h2 class="eyebrow mr-auto text-[11px] py-3 pr-6 select-none" data-testid="dev-entry"
@@ -364,7 +369,7 @@
 
   <!-- ============================== HELP ==============================
        Manuals as page images: WPE has no PDF viewer. -->
-  <main x-show="view === 'help'" data-view="help" class="flex-1 min-h-0 grid grid-cols-[13rem_1fr] gap-2.5 p-2.5">
+  <main x-show="view === 'help'" data-view="help" class="screen-over px-4 flex-1 min-h-0 grid grid-cols-[13rem_1fr] gap-2.5 p-2.5">
     <section class="card flex flex-col gap-2 p-2.5 min-h-0">
       <span class="eyebrow">Help</span>
       <template x-for="doc in help.docs" :key="doc.id">
@@ -398,7 +403,7 @@
 
   <!-- ============================ DEVELOPER ============================
        Behind a password. One destination per visit. -->
-  <main x-show="view === 'developer'" data-view="developer" class="flex-1 min-h-0 flex flex-col gap-2 p-2.5">
+  <main x-show="view === 'developer'" data-view="developer" class="screen-over px-4 flex-1 min-h-0 flex flex-col gap-2 p-2.5">
     <div class="flex items-center gap-2 shrink-0">
       <h2 class="eyebrow mr-auto text-[11px]"
           x-text="dev.mode === 'applog' ? 'Developer · Application log' : dev.mode === 'terminal' ? 'Developer · Terminal' : 'Developer'"></h2>
@@ -448,7 +453,7 @@
        tellers and site admins shouldn't change. The parameters are data from
        the backend (API.md, Engineering): one control per parameter, drawn by
        its type, so the audio team can change the list without a UI release. -->
-  <main x-show="view === 'engineering'" data-view="engineering" class="flex-1 min-h-0 grid grid-cols-[11rem_1fr] gap-2.5 p-2.5">
+  <main x-show="view === 'engineering'" data-view="engineering" class="screen-over px-4 flex-1 min-h-0 grid grid-cols-[11rem_1fr] gap-2.5 p-2.5">
     <nav class="card flex flex-col gap-1.5 p-2 min-h-0 overflow-y-auto" aria-label="Engineering targets">
       <span class="eyebrow px-1">Apply to</span>
       <template x-for="t in engTargets" :key="t.id">
@@ -537,7 +542,7 @@
 
   <!-- ============================= SETTINGS =============================
        Master Console only; changes are sent to every console. -->
-  <main x-show="view === 'settings'" data-view="settings" class="flex-1 min-h-0 grid grid-cols-[10rem_1fr] gap-2.5 p-2.5">
+  <main x-show="view === 'settings'" data-view="settings" class="screen-over px-4 flex-1 min-h-0 grid grid-cols-[10rem_1fr] gap-2.5 p-2.5">
     <nav class="card flex flex-col gap-1.5 p-2 min-h-0" aria-label="Settings sections">
       <template x-for="tab in settingsTabs" :key="tab.id">
         <button type="button" class="btn btn-sm justify-start"
